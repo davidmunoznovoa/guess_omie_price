@@ -9,6 +9,7 @@ from datetime import UTC, date, datetime
 from importlib.metadata import version
 from pathlib import Path
 
+from guess_omie_price.sources import esios
 from guess_omie_price.sources.http import HttpClient, SourceError
 from guess_omie_price.sources.omie import (OmieSource, ZONES, complete_day, daily_price,
                                            delivery_dates, stored_day)
@@ -33,6 +34,22 @@ def fetch_omie(store, start, end, refresh=False):
     return {'downloaded_days': downloaded, 'skipped_days': skipped, 'inserted_versions': inserted}
 
 
+def fetch_esios(store, start, end, refresh=False):
+    inserted = skipped = downloaded = 0
+    with HttpClient() as client:
+        source = esios.EsiosSource(client, os.environ.get('ESIOS_TOKEN', ''))
+        for day in delivery_dates(start, end):
+            cutoff = datetime.now(UTC)
+            if not refresh and all(esios.complete_day(esios.stored_day(store, day, indicator, cutoff), day, indicator)
+                                   for indicator in esios.INDICATORS.values()):
+                skipped += 1
+                continue
+            logging.info('Fetching ESIOS %s', day)
+            inserted += store.save(source.fetch_day(day))
+            downloaded += 1
+    return {'downloaded_days': downloaded, 'skipped_days': skipped, 'inserted_versions': inserted}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='guess-omie-price')
     parser.add_argument('--version', action='version', version=version('guess-omie-price'))
@@ -42,7 +59,7 @@ def main(argv=None):
     commands.add_parser('init', help='Initialize the local database')
     commands.add_parser('status', help='Show stored observation series')
     fetch = commands.add_parser('fetch', help='Download delivery dates inclusive')
-    fetch.add_argument('source', choices=['omie'])
+    fetch.add_argument('source', choices=['omie', 'esios'])
     fetch.add_argument('--from', dest='start', type=date.fromisoformat, required=True)
     fetch.add_argument('--to', dest='end', type=date.fromisoformat, required=True)
     fetch.add_argument('--refresh', action='store_true', help='Capture again even if a day is already complete')
@@ -60,7 +77,8 @@ def main(argv=None):
             if args.start > args.end:
                 parser.error('--from must not follow --to')
             store.initialize()
-            print(json.dumps(fetch_omie(store, args.start, args.end, args.refresh), indent=2))
+            fetch_source = fetch_omie if args.source == 'omie' else fetch_esios
+            print(json.dumps(fetch_source(store, args.start, args.end, args.refresh), indent=2))
         else:
             if not store.path.is_file():
                 parser.error('Database does not exist; run init first')

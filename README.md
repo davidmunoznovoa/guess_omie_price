@@ -4,7 +4,7 @@ Motor experimental para predecir el precio del mercado diario ibérico de electr
 
 ## v2 — infraestructura de datos (en desarrollo)
 
-Requiere Python 3.13 o posterior. La CLI permite descargar precios de OMIE y consultar su media diaria. Todavía no genera predicciones.
+Requiere Python 3.13 o posterior. La CLI permite descargar precios de OMIE, consultar su media diaria y descargar previsiones D+1 de ESIOS. Todavía no genera predicciones.
 
 ```bash
 python3.13 -m venv .venv
@@ -30,6 +30,19 @@ guess-omie-price status
 El adaptador usa `marginalpdbc_aaaammdd.1` del repositorio público (versión 1, no se buscan revisiones superiores), con precios ES y PT en EUR/MWh. Los periodos son de 60 minutos hasta el 30/09/2025 y de 15 minutos desde el 01/10/2025; el calendario de entrega se basa en Europe/Madrid y los intervalos se guardan en UTC. Se valida el fichero completo (cabecera, cierre, fechas, secuencia, número de periodos y valores finitos). La media aritmética se calcula solo con un día completo y se muestra redondeada a dos decimales, sin persistir una agregación redundante.
 
 Cada día se guarda en una transacción independiente. Ante un error se interrumpe la descarga, conservando los días anteriores; al reanudar, se omiten los días completos de ambas zonas. `--refresh` vuelve a capturar todos los días solicitados y conserva nuevas versiones con fecha de captura distinta. No se afirma que la versión .1 sea la última. No inferimos `published_at` a partir del fichero o su fecha de entrega: los históricos descargados hoy no estarán disponibles para un backtest con corte anterior a hoy, salvo que se obtenga evidencia de publicación de la versión exacta. La consulta `price` muestra el último dato conocido, no un pronóstico.
+
+### ESIOS: previsiones D+1
+
+Fuente de información: Red Eléctrica de España, [www.esios.ree.es](https://www.esios.ree.es).
+
+Con `ESIOS_TOKEN` configurado en el entorno (no guardarlo en el repositorio):
+
+```bash
+guess-omie-price fetch esios --from 2025-03-29 --to 2025-03-30
+guess-omie-price status
+```
+
+Se descargan por día los indicadores 1775 (demanda), 1777 (eólica), 1779 (fotovoltaica) y 10358 (eólica + fotovoltaica), en MWh por hora, zona `ES-PEN` (geo_id 8741). No se remuestrean a cuarto de hora. Cada día de los cuatro indicadores se guarda atómicamente; se omiten días completos salvo `--refresh`. Hay una pausa de un segundo entre peticiones. Se conserva `values_updated_at` como `source_updated_at`, metadato de respuesta, sin usarlo como fecha de publicación ni como disponibilidad. La base de datos migra automáticamente de esquema 1 a 2 conservando las observaciones existentes. Las series históricas capturadas ahora siguen teniendo disponibilidad desde su captura; la reconstrucción retrospectiva requerirá una política explícita y evidencia adicional.
 
 Los getters originales se conservan provisionalmente hasta sustituirlos por los adaptadores v2. Los ejemplos antiguos están en `docs/legacy-v1.md`. Sus tests de red (`spec/integration`) no forman parte de la CI unitaria y pueden fallar por cambios de los proveedores.
 

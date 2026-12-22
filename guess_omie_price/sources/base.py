@@ -23,12 +23,13 @@ class Observation:
     value: float
     retrieved_at: datetime
     published_at: datetime | None = None
+    source_updated_at: datetime | None = None
 
     def __post_init__(self):
         for field in ("source", "indicator", "zone", "unit"):
             if not getattr(self, field).strip():
                 raise ValueError(f"{field} cannot be empty")
-        for field in ("delivery_start", "delivery_end", "retrieved_at", "published_at"):
+        for field in ("delivery_start", "delivery_end", "retrieved_at", "published_at", "source_updated_at"):
             value = getattr(self, field)
             if value is not None:
                 object.__setattr__(self, field, as_utc(value))

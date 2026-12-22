@@ -1,0 +1,223 @@
+{
+  "indicator": {
+    "name": "Previsión diaria D+1 eólica más fotovoltaica",
+    "short_name": "Previsión diaria D+1 eólica más fotovoltaica",
+    "id": 10358,
+    "composited": true,
+    "step_type": "step",
+    "disaggregated": false,
+    "magnitud": [
+      {
+        "name": "Energía",
+        "id": 13
+      }
+    ],
+    "tiempo": [
+      {
+        "name": "Hora",
+        "id": 4
+      }
+    ],
+    "geos": [
+      {
+        "geo_id": 8741,
+        "geo_name": "Península"
+      }
+    ],
+    "values_updated_at": "2023-01-14T10:50:48.000+01:00",
+    "values": [
+      {
+        "value": 10314.8,
+        "datetime": "2023-01-15T00:00:00.000+01:00",
+        "datetime_utc": "2023-01-14T23:00:00Z",
+        "tz_time": "2023-01-14T23:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 10680.8,
+        "datetime": "2023-01-15T01:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T00:00:00Z",
+        "tz_time": "2023-01-15T00:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 10909.5,
+        "datetime": "2023-01-15T02:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T01:00:00Z",
+        "tz_time": "2023-01-15T01:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 10856.5,
+        "datetime": "2023-01-15T03:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T02:00:00Z",
+        "tz_time": "2023-01-15T02:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 10500.0,
+        "datetime": "2023-01-15T04:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T03:00:00Z",
+        "tz_time": "2023-01-15T03:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 10146.3,
+        "datetime": "2023-01-15T05:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T04:00:00Z",
+        "tz_time": "2023-01-15T04:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 9979.8,
+        "datetime": "2023-01-15T06:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T05:00:00Z",
+        "tz_time": "2023-01-15T05:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 10063.8,
+        "datetime": "2023-01-15T07:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T06:00:00Z",
+        "tz_time": "2023-01-15T06:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 10142.9,
+        "datetime": "2023-01-15T08:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T07:00:00Z",
+        "tz_time": "2023-01-15T07:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 11446.3,
+        "datetime": "2023-01-15T09:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T08:00:00Z",
+        "tz_time": "2023-01-15T08:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 13636.3,
+        "datetime": "2023-01-15T10:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T09:00:00Z",
+        "tz_time": "2023-01-15T09:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 15350.6,
+        "datetime": "2023-01-15T11:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T10:00:00Z",
+        "tz_time": "2023-01-15T10:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 16742.6,
+        "datetime": "2023-01-15T12:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T11:00:00Z",
+        "tz_time": "2023-01-15T11:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 17824.0,
+        "datetime": "2023-01-15T13:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T12:00:00Z",
+        "tz_time": "2023-01-15T12:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 18442.7,
+        "datetime": "2023-01-15T14:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T13:00:00Z",
+        "tz_time": "2023-01-15T13:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 18333.7,
+        "datetime": "2023-01-15T15:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T14:00:00Z",
+        "tz_time": "2023-01-15T14:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 17025.6,
+        "datetime": "2023-01-15T16:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T15:00:00Z",
+        "tz_time": "2023-01-15T15:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 14369.2,
+        "datetime": "2023-01-15T17:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T16:00:00Z",
+        "tz_time": "2023-01-15T16:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 12907.4,
+        "datetime": "2023-01-15T18:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T17:00:00Z",
+        "tz_time": "2023-01-15T17:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 13010.5,
+        "datetime": "2023-01-15T19:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T18:00:00Z",
+        "tz_time": "2023-01-15T18:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 13243.5,
+        "datetime": "2023-01-15T20:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T19:00:00Z",
+        "tz_time": "2023-01-15T19:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 13427.3,
+        "datetime": "2023-01-15T21:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T20:00:00Z",
+        "tz_time": "2023-01-15T20:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 14013.3,
+        "datetime": "2023-01-15T22:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T21:00:00Z",
+        "tz_time": "2023-01-15T21:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      },
+      {
+        "value": 14374.3,
+        "datetime": "2023-01-15T23:00:00.000+01:00",
+        "datetime_utc": "2023-01-15T22:00:00Z",
+        "tz_time": "2023-01-15T22:00:00.000Z",
+        "geo_id": 8741,
+        "geo_name": "Península"
+      }
+    ]
+  }
+}
