@@ -1,40 +1,82 @@
-"""Minimal command line interface; source commands arrive with adapters."""
+"""Command line interface for the forecasting data foundation."""
 import argparse
 import json
 import logging
 import os
 import sqlite3
+import time
+from datetime import UTC, date, datetime
 from importlib.metadata import version
 from pathlib import Path
 
+from guess_omie_price.sources.http import HttpClient, SourceError
+from guess_omie_price.sources.omie import (OmieSource, ZONES, complete_day, daily_price,
+                                           delivery_dates, stored_day)
 from guess_omie_price.storage.sqlite import SQLiteStore
 
 
+def fetch_omie(store, start, end, refresh=False):
+    inserted = skipped = downloaded = 0
+    with HttpClient() as client:
+        source = OmieSource(client)
+        for day in delivery_dates(start, end):
+            cutoff = datetime.now(UTC)
+            if not refresh and all(complete_day(stored_day(store, day, zone, cutoff), day, zone)
+                                   for zone in ZONES):
+                skipped += 1
+                continue
+            if downloaded:
+                time.sleep(1)
+            logging.info('Fetching OMIE %s', day)
+            inserted += store.save(source.fetch_day(day))
+            downloaded += 1
+    return {'downloaded_days': downloaded, 'skipped_days': skipped, 'inserted_versions': inserted}
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="guess-omie-price")
-    parser.add_argument("--version", action="version", version=version("guess-omie-price"))
-    parser.add_argument("--db", type=Path, default=Path(os.environ.get("GUESS_OMIE_DB", "data/guess_omie_price.sqlite3")))
-    parser.add_argument("--verbose", action="store_true")
-    commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("init", help="Initialize the local database")
-    commands.add_parser("status", help="Show stored observation series")
+    parser = argparse.ArgumentParser(prog='guess-omie-price')
+    parser.add_argument('--version', action='version', version=version('guess-omie-price'))
+    parser.add_argument('--db', type=Path, default=Path(os.environ.get('GUESS_OMIE_DB', 'data/guess_omie_price.sqlite3')))
+    parser.add_argument('--verbose', action='store_true')
+    commands = parser.add_subparsers(dest='command', required=True)
+    commands.add_parser('init', help='Initialize the local database')
+    commands.add_parser('status', help='Show stored observation series')
+    fetch = commands.add_parser('fetch', help='Download delivery dates inclusive')
+    fetch.add_argument('source', choices=['omie'])
+    fetch.add_argument('--from', dest='start', type=date.fromisoformat, required=True)
+    fetch.add_argument('--to', dest='end', type=date.fromisoformat, required=True)
+    fetch.add_argument('--refresh', action='store_true', help='Capture again even if a day is already complete')
+    price = commands.add_parser('price', help='Show OMIE daily arithmetic mean')
+    price.add_argument('--date', type=date.fromisoformat, required=True)
+    price.add_argument('--zone', choices=ZONES, default='ES')
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO)
     store = SQLiteStore(args.db)
     try:
-        if args.command == "init":
+        if args.command == 'init':
             store.initialize()
-            print(f"Database initialized: {store.path}")
+            print(f'Database initialized: {store.path}')
+        elif args.command == 'fetch':
+            if args.start > args.end:
+                parser.error('--from must not follow --to')
+            store.initialize()
+            print(json.dumps(fetch_omie(store, args.start, args.end, args.refresh), indent=2))
         else:
             if not store.path.is_file():
-                parser.error("Database does not exist; run init first")
+                parser.error('Database does not exist; run init first')
             store.initialize()
-            print(json.dumps(store.status(), indent=2))
-    except (OSError, sqlite3.Error, RuntimeError) as exc:
-        logging.error("Database operation failed: %s", exc)
+            if args.command == 'status':
+                print(json.dumps(store.status(), indent=2))
+            else:
+                rows = stored_day(store, args.date, args.zone, datetime.now(UTC))
+                value = daily_price(rows, args.date, args.zone)
+                print(json.dumps({'date': args.date.isoformat(), 'zone': args.zone,
+                                  'periods': len(rows), 'unit': 'EUR/MWh', 'price': round(value, 2)}, indent=2))
+    except (OSError, sqlite3.Error, RuntimeError, ValueError) as exc:
+        logging.error('Operation failed: %s', exc)
         return 1
     return 0
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     raise SystemExit(main())

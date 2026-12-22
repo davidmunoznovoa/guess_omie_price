@@ -72,18 +72,29 @@ class SQLiteStore:
                 count += 1
         return count
 
-    def as_of(self, source, indicator, zone, cutoff: datetime) -> list[Observation]:
+    def as_of(self, source, indicator, zone, cutoff: datetime, *,
+              delivery_from: datetime | None = None,
+              delivery_to: datetime | None = None) -> list[Observation]:
         """Latest available version per delivery interval and unit at cutoff."""
+        filters = ["source=?", "indicator=?", "zone=?", "available_at<=?"]
+        params = [source, indicator, zone, stamp(cutoff)]
+        if delivery_from is not None:
+            filters.append("delivery_start>=?")
+            params.append(stamp(delivery_from))
+        if delivery_to is not None:
+            filters.append("delivery_end<=?")
+            params.append(stamp(delivery_to))
+        where = " AND ".join(filters)
         with self.connect() as db:
-            rows = db.execute("""
+            rows = db.execute(f"""
                 SELECT * FROM (
                     SELECT *, ROW_NUMBER() OVER (
                         PARTITION BY unit, delivery_start, delivery_end
                         ORDER BY available_at DESC
                     ) AS rank FROM observations
-                    WHERE source=? AND indicator=? AND zone=? AND available_at<=?
+                    WHERE {where}
                 ) WHERE rank=1 ORDER BY delivery_start, delivery_end, unit
-            """, (source, indicator, zone, stamp(cutoff))).fetchall()
+            """, params).fetchall()
         return [Observation(source=r["source"], indicator=r["indicator"], zone=r["zone"],
                             unit=r["unit"], delivery_start=datetime.fromisoformat(r["delivery_start"]),
                             delivery_end=datetime.fromisoformat(r["delivery_end"]), value=r["value"],
