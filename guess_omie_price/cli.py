@@ -9,6 +9,7 @@ from datetime import UTC, date, datetime
 from importlib.metadata import version
 from pathlib import Path
 
+from guess_omie_price.dataset.coverage import coverage_report
 from guess_omie_price.sources import esios, mibgas
 from guess_omie_price.sources.calendar import calendar_features
 from guess_omie_price.sources.http import HttpClient, SourceError
@@ -69,6 +70,9 @@ def main(argv=None):
     commands = parser.add_subparsers(dest='command', required=True)
     commands.add_parser('init', help='Initialize the local database')
     commands.add_parser('status', help='Show stored observation series')
+    coverage = commands.add_parser('coverage', help='Audit stored delivery coverage')
+    coverage.add_argument('--from', dest='start', type=date.fromisoformat, required=True)
+    coverage.add_argument('--to', dest='end', type=date.fromisoformat, required=True)
     fetch = commands.add_parser('fetch', help='Download delivery dates inclusive')
     fetch.add_argument('source', choices=['omie', 'esios', 'mibgas'])
     fetch.add_argument('--from', dest='start', type=date.fromisoformat, required=True)
@@ -109,6 +113,8 @@ def main(argv=None):
             store.initialize()
             if args.command == 'status':
                 print(json.dumps(store.status(), indent=2))
+            elif args.command == 'coverage':
+                print(json.dumps(coverage_report(store, args.start, args.end), indent=2))
             else:
                 rows = stored_day(store, args.date, args.zone, datetime.now(UTC))
                 value = daily_price(rows, args.date, args.zone)
