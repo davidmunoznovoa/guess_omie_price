@@ -41,7 +41,7 @@ Para una entrega el 23/12/2026 y una predicción el 22/12/2026 a las 12:35 local
 - El precio OMIE del propio día de entrega es la etiqueta que se intenta predecir, no una variable de entrada.
 - Un precio de días anteriores solo puede utilizarse si su versión ya era conocida.
 
-## Modalidades de evaluación propuestas (pendientes)
+## Modalidades de evaluación
 
 | Modalidad | Política |
 | --- | --- |
@@ -49,7 +49,24 @@ Para una entrega el 23/12/2026 y una predicción el 22/12/2026 a las 12:35 local
 | Reconstructed backtesting | Disponibilidad reconstruida con reglas explícitas por fuente, producto y versión; resultados identificados como reconstruidos |
 | Live forecasting | Capturas y predicción registradas antes del corte, evaluación después del resultado |
 
-En la reconstrucción debe conservarse el origen de la evidencia, la regla aplicada y su grado de certeza. No se sustituirá la política estricta silenciosamente. Los resultados de distintas modalidades deben presentarse por separado. La reconstrucción y el almacenamiento de esas reglas todavía no están implementados.
+En la reconstrucción debe conservarse el origen de la evidencia, la regla aplicada y su grado de certeza. No se sustituirá la política estricta silenciosamente. Los resultados de distintas modalidades deben presentarse por separado. Las reglas iniciales se implementan en `guess_omie_price.dataset.availability` (`POLICY_VERSION = '1'`). Se devuelven el instante efectivo, el identificador de regla y un indicador de reconstrucción; no se modifican las observaciones ni el esquema SQLite. La selección de versiones para el dataset, el almacenamiento de la evidencia y el backtesting siguen pendientes.
+
+## Reglas iniciales de reconstrucción (v1)
+
+El corte operativo propuesto es D−1 a las **12:35 Europe/Madrid**, configurable antes de las 12:40. Se convierte a UTC después de calcular la fecha local. La comparación es inclusiva. `snapshot_at` permite excluir versiones capturadas después de un instante de congelación del experimento.
+
+| Serie | Disponibilidad reconstruida | Regla |
+| --- | --- | --- |
+| OMIE ES/PT | 00:00 local del día de entrega | `omie-delivery-midnight` |
+| ESIOS D+1 | Máximo de las 11:00 de D−1 y `source_updated_at`; exige metadato de D−1 anterior a la captura o igual a ella | `esios-d1-schedule-and-update` |
+| MIBGAS API/LPI | 00:00 del día de entrega de gas | `mibgas-da-index-delivery-midnight` |
+| MIBGAS subasta D+1/D+2/D+3 | 10:00 del día de negociación | `mibgas-session-auction-10` |
+| MIBGAS referencia/último D+1/D+2/D+3 | 00:00 del día siguiente a la negociación | `mibgas-session-close-next-midnight` |
+| MIBGAS-ES y precios de desbalance | Sin reconstrucción por ahora | — |
+
+Fuentes de los horarios habituales: [OMIE, mercado de electricidad](https://www.omie.es/es/mercado-de-electricidad), [ESIOS, previsiones del operador del sistema](https://www.esios.ree.es/es/previsiones-os), [MIBGAS, preguntas frecuentes](https://www.mibgas.es/es/cccontent/faqs). Los horarios de las reglas son márgenes de trabajo, no marcas de publicación acreditadas. La hipótesis de que las versiones históricas conservadas representan los valores disponibles en esos instantes requiere validación; una revisión posterior no identificada puede sesgar la evaluación reconstruida. ESIOS sin metadato compatible se excluye; los índices agregados y los desbalances de gas solo se admiten con evidencia estricta. Nunca se sustituye una publicación explícita posterior al corte por una regla teórica.
+
+La política comprueba elegibilidad temporal de una observación, no su idoneidad como variable: el precio OMIE del día objetivo nunca se incorporará como entrada, incluso si se conociera antes del corte. El constructor de datasets deberá fijar las versiones, controlar los huecos y preservar las decisiones por variable. Para evaluar el día anterior como referencia basta con disponer del precio del día D−1 antes del corte.
 
 ## Requisitos para la siguiente PR
 
