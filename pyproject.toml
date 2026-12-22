@@ -11,7 +11,7 @@ requires-python = ">=3.13"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
 authors = [{name = "Helios"}]
-dependencies = ["requests>=2.32,<3", "urllib3>=2,<3", "pandas>=2.2.3,<4", "openpyxl>=3.1,<4", "tzdata"]
+dependencies = ["requests>=2.32,<3", "urllib3>=2,<3", "pandas>=2.2.3,<4", "openpyxl>=3.1,<4", "tzdata", "holidays>=0.70,<1"]
 
 [project.optional-dependencies]
 dev = ["mamba==0.11.3"]
