@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
-from datetime import timedelta
+from datetime import UTC, timedelta
 from guess_omie_price.headers import ZONE_MAP
 from io import StringIO, BytesIO
-from pytz import timezone
+from zoneinfo import ZoneInfo
 import pandas as pd
 import requests
 
-LOCAL_TZ = timezone('Europe/Madrid')
-UTC_TZ = timezone('UTC')
+LOCAL_TZ = ZoneInfo('Europe/Madrid')
+UTC_TZ = UTC
 
 
 def download_omie_component_on_date(today, base_url, file_url, file_header, zone):
@@ -30,12 +30,14 @@ def download_omie_component_on_date(today, base_url, file_url, file_header, zone
     index_pos = ZONE_MAP.get(zone)
     values = list(df.iloc[index_pos])
 
+    if today.tzinfo is None:
+        today = today.replace(tzinfo=LOCAL_TZ)
     current_utc_timestamp = today.astimezone(UTC_TZ) + timedelta(hours=1)
 
     res = []
     for val in values[1:]:
         register = {}
-        local_timestamp = LOCAL_TZ.normalize(current_utc_timestamp.astimezone(LOCAL_TZ))
+        local_timestamp = current_utc_timestamp.astimezone(LOCAL_TZ)
         utc_timestamp = current_utc_timestamp
         register['local_timestamp'] = local_timestamp.strftime('%Y-%m-%d %H:%M:%S')
         register['utc_timestamp'] = utc_timestamp.strftime('%Y-%m-%d %H:%M:%S')
@@ -70,8 +72,8 @@ def download_mibgas_component_on_date(base_url, file_url, sheet_number, zone):
     for register in data:
         if register['Zone'] != zone.upper():
             continue
-        local_timestamp = LOCAL_TZ.localize(register['Date'], '%Y-%m-%d %H:%M:%S')
-        utc_timestamp = UTC_TZ.normalize(local_timestamp.astimezone(UTC_TZ))
+        local_timestamp = register['Date'].replace(tzinfo=LOCAL_TZ)
+        utc_timestamp = local_timestamp.astimezone(UTC_TZ)
         register.pop('Date')
         register.pop('Zone')
         register['local_timestamp'] = local_timestamp.strftime('%Y-%m-%d %H:%M:%S')

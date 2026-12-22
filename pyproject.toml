@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "guess-omie-price"
+version = "2.0.0.dev1"
+description = "Day-ahead electricity price forecasting for the Iberian market"
+readme = "README.md"
+requires-python = ">=3.13"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [{name = "Helios"}]
+dependencies = ["requests>=2.32,<3", "urllib3>=2,<3", "pandas>=2.2.3,<4", "openpyxl>=3.1,<4", "tzdata"]
+
+[project.optional-dependencies]
+dev = ["mamba==0.11.3"]
+
+[project.scripts]
+guess-omie-price = "guess_omie_price.cli:main"
+
+[project.urls]
+Repository = "https://github.com/davidmunoznovoa/guess_omie_price"
+
+[tool.setuptools.packages.find]
+include = ["guess_omie_price*"]
+namespaces = false

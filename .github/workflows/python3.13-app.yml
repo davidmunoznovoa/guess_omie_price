@@ -1,0 +1,21 @@
+name: Python 3.13
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -e '.[dev]'
+      - run: mamba spec/unit
+      - run: guess-omie-price --version
+      - run: guess-omie-price --db /tmp/guess-omie-price.sqlite3 init
+      - run: guess-omie-price --db /tmp/guess-omie-price.sqlite3 status
