@@ -26,6 +26,7 @@ Segunda fase en desarrollo. Dataset histórico, ingeniería de variables, planif
 - Migración aditiva de SQLite al esquema 3; las capturas antiguas mantienen los metadatos de revisión desconocidos.
 - OMIE consulta una vez el catálogo por ejecución y descarga las revisiones pendientes, con escritura atómica por jornada. `as_of` prioriza la revisión numérica mayor entre las versiones disponibles.
 - Las etiquetas OMIE se seleccionan por revisión conocida en el snapshot, de forma independiente de las entradas; el motor selecciona etiquetas de entrenamiento al corte de ajuste de cada fold y resultados de validación al corte de ajuste final. La prueba utiliza las etiquetas retrospectivas congeladas.
+- Optimización de huellas de entrada: se reutiliza la serialización canónica de evidencias inmutables compartidas dentro de cada fila, sin alterar los SHA-256 ni el formato del motor.
 
 ### Fixed
 

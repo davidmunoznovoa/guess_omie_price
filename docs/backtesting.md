@@ -405,3 +405,23 @@ Para comparar más de dos candidatos en una única clasificación futura
 convendrá fijar un conjunto común a todos, no ordenar comparaciones de
 pares con intersecciones diferentes. El protocolo y los modelos se fijan
 antes de consultar el bloque de prueba reservado.
+
+
+## Rendimiento de las huellas de procedencia
+
+La validación piloto de 195 jornadas con las 105 entradas identificó las
+copias profundas de `dataclasses.asdict` como el principal coste de la
+preparación de huellas. `input_row_fingerprint` serializa los registros
+inmutables de evidencia y reutiliza sus bytes dentro de una misma fila.
+Cada aparición de una observación sigue formando parte del JSON canónico,
+con el mismo orden, valores, campos y metadatos que antes. La caché por
+identidad se descarta al terminar la fila; no se reutilizan selecciones
+entre cortes ni fases.
+
+Las pruebas contrastan las huellas con la implementación previa y verifican
+la identidad de artefactos completos para validación y prueba con idénticos
+datos, configuración y procedencia. No cambia `engine_version` (2) ni el
+formato de los experimentos. Un nuevo commit, snapshot o entorno sigue
+pudiendo producir otro identificador de experimento aunque sus resultados
+predictivos coincidan. No se eliminan campos de evidencia ni se cambian las
+reglas de disponibilidad temporal.

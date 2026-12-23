@@ -215,3 +215,24 @@ with description('Experiment registry and provenance'):
             assert all(f['status'] == 'insufficient_training_samples' for f in result['folds'])
             assert registry.list()[0]['predicted_days'] == 0
             assert 'metrics' not in result
+
+    with it('keeps complete experiment identity compatible with the legacy input fingerprint'):
+        from dataclasses import asdict
+
+        def legacy(row, names):
+            return fingerprint({'date': row.day, 'cutoff': row.cutoff,
+                                'features': {name: asdict(row.features[name]) for name in names}})
+
+        with setup() as (store, registry):
+            dataset = data(store, include_market=True, include_energy=True)
+            names = tuple(item.name for item in dataset.catalog)
+            spec = ModelSpec('wide', names, allow_missing=tuple(name for name in names if name != FEATURE))
+            for phase in ('validation', 'test'):
+                def execute():
+                    return run_experiment(store, dataset, PLAN, spec, FakeModel, registry=registry,
+                                          model_version='1', parameters={}, code_revision='local',
+                                          code_dirty=False, phase=phase)
+                with patch('guess_omie_price.backtesting.engine.input_row_fingerprint', legacy):
+                    reference = execute()
+                assert execute() == reference
+            assert len(registry.list()) == 2

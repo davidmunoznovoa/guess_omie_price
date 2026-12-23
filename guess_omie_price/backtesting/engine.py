@@ -7,7 +7,7 @@ from numbers import Real
 from types import MappingProxyType
 from weakref import ref
 
-from guess_omie_price.backtesting.fingerprints import fingerprint
+from guess_omie_price.backtesting.fingerprints import fingerprint, input_row_fingerprint
 from guess_omie_price.backtesting.model import InputSample, ModelSpec, TrainingSample
 from guess_omie_price.backtesting.splits import build_split_plan
 from guess_omie_price.dataset.availability import POLICIES, POLICY_VERSION, prediction_cutoff
@@ -148,10 +148,7 @@ def run_backtest(store, dataset, plan, spec: ModelSpec, model_factory, *, phase=
         inputs = _inputs(row, spec, dataset)
         # Fingerprint only the declared features of rows actually inspected
         # in this phase, including missing inputs. No retrospective targets.
-        input_digests[day.isoformat()] = fingerprint({
-            'date': day, 'cutoff': row.cutoff,
-            'features': {name: asdict(row.features[name]) for name in spec.features},
-        })
+        input_digests[day.isoformat()] = input_row_fingerprint(row, spec.features)
         return inputs
 
     models = []  # Track surviving identities without retaining fitted models unnecessarily.
