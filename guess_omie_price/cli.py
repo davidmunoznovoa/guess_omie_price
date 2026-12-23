@@ -9,6 +9,7 @@ from datetime import UTC, date, datetime, time as local_time
 from importlib.metadata import version
 from pathlib import Path
 
+from guess_omie_price.backtesting.metrics import calculate_metrics, compare_results
 from guess_omie_price.backtesting.registry import DEFAULT_DIRECTORY, ExperimentRegistry
 from guess_omie_price.backtesting.engine import PHASES
 from guess_omie_price.backtesting.splits import STRATEGIES, build_split_plan
@@ -124,6 +125,11 @@ def main(argv=None):
     experiment_list.add_argument('--phase', choices=PHASES)
     experiment_show = experiment_commands.add_parser('show', help='Read and verify a full experiment artifact')
     experiment_show.add_argument('experiment_id')
+    experiment_metrics = experiment_commands.add_parser('metrics', help='Calculate metrics from a verified experiment')
+    experiment_metrics.add_argument('experiment_id')
+    experiment_compare = experiment_commands.add_parser('compare', help='Compare two experiments on common scored dates')
+    experiment_compare.add_argument('reference_id')
+    experiment_compare.add_argument('candidate_id')
     fetch = commands.add_parser('fetch', help='Download delivery dates inclusive')
     fetch.add_argument('source', choices=['omie', 'esios', 'mibgas'])
     fetch.add_argument('--from', dest='start', type=date.fromisoformat, required=True)
@@ -152,9 +158,20 @@ def main(argv=None):
             print(json.dumps(result.to_dict(), indent=2))
         elif args.command == 'experiments':
             registry = ExperimentRegistry(args.directory)
-            result = (registry.list(phase=args.phase) if args.experiment_command == 'list'
-                      else registry.get(args.experiment_id))
-            print(json.dumps(result, indent=2))
+            if args.experiment_command == 'list':
+                result = registry.list(phase=args.phase)
+            elif args.experiment_command == 'show':
+                result = registry.get(args.experiment_id)
+            elif args.experiment_command == 'metrics':
+                artifact = registry.get(args.experiment_id)
+                result = {'experiment_id': artifact['experiment_id'],
+                          **calculate_metrics(artifact['payload']['result'])}
+            else:
+                reference = registry.get(args.reference_id)
+                candidate = registry.get(args.candidate_id)
+                result = {'reference_id': reference['experiment_id'], 'candidate_id': candidate['experiment_id'],
+                          **compare_results(reference['payload']['result'], candidate['payload']['result'])}
+            print(json.dumps(result, indent=2, allow_nan=False))
         elif args.command == 'init':
             store.initialize()
             print(f'Database initialized: {store.path}')

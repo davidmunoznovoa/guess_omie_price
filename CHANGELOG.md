@@ -4,7 +4,7 @@ Los cambios relevantes se documentan siguiendo las categorías de [Keep a Change
 
 ## [Unreleased] — objetivo 2.0.0.dev2
 
-Segunda fase en desarrollo. Dataset histórico, ingeniería de variables, planificación cronológica, motor de backtesting y registro de experimentos implementados; métricas y validación global pendientes. El paquete conserva la versión `2.0.0.dev1` hasta el cierre de la fase.
+Segunda fase en desarrollo. Dataset histórico, ingeniería de variables, planificación cronológica, motor de backtesting y registro de experimentos y métricas implementados; validación global pendiente. El paquete conserva la versión `2.0.0.dev1` hasta el cierre de la fase.
 
 ### Added
 
@@ -18,7 +18,8 @@ Segunda fase en desarrollo. Dataset histórico, ingeniería de variables, planif
 - Comando `splits` y API de planificación cronológica: ventanas expansivas o deslizantes, gap opcional, prueba final reservada y corte de ajuste por fold.
 - Motor `run_backtest` y contrato `ForecastModel`: ajuste aislado por fold, entradas inmutables y declaradas, selección de etiquetas al corte de ajuste, prueba explícita y registro de exclusiones y predicciones.
 - Registro local `run_experiment` y `ExperimentRegistry`, artefactos JSON por SHA-256, metadatos de configuración y entorno, huellas de entradas y etiquetas (motor versión 2) y comandos `experiments list/show`.
-- Documentación de cobertura, selección temporal, dataset y backtesting; 145 ejemplos validados localmente en Python 3.13 antes de añadir las pruebas del registro.
+- Métricas (formato 1): MAE, RMSE, sesgo, distribución de errores absolutos, cobertura y exclusiones; comparación emparejada por fecha y evidencia, con mejora relativa de MAE. Comandos `experiments metrics/compare`, sin reentrenamiento ni SQLite.
+- Documentación de cobertura, selección temporal, dataset y backtesting; 157 ejemplos validados localmente en Python 3.13 antes de incorporar las pruebas de métricas.
 
 ### Changed
 

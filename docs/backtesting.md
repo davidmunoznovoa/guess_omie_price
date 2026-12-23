@@ -308,5 +308,100 @@ artefacto verificado (fase, política, modelo, fecha, folds y cobertura);
 los artefactos dañados provocan un error, no se ocultan. Consultar resultados
 de prueba únicamente después de fijar el protocolo y el modelo final: el
 registro no es un sistema de permisos. No hay un comando para entrenar modelos
-hasta la fase 3. Las métricas se incorporarán en 2.7 sobre los resultados ya
+hasta la fase 3. Las métricas de 2.7 se calculan sobre los resultados ya
 registrados, sin necesidad de reentrenar para calcularlas.
+
+## 2.7 — Métricas y comparación de experimentos
+
+`backtesting.metrics.calculate_metrics(result)` calcula métricas de una
+fase del motor (formato 2). `compare_results(reference, candidate)` permite
+comparar dos resultados. Ambos son funciones de solo lectura y devuelven
+JSON con `metrics_version = '1'`. No modifican el registro, la identidad
+SHA-256, el dataset ni SQLite. No ejecutan modelos. Desde CLI, el registro
+verifica la integridad de cada artefacto antes de calcular el informe:
+
+```bash
+guess-omie-price experiments metrics <experiment_id>
+guess-omie-price experiments compare <reference_id> <candidate_id>
+```
+
+El primer argumento de `compare` es la referencia; el segundo, el candidato.
+El directorio se puede indicar antes del subcomando mediante `--directory`.
+La consulta explícita de un artefacto de prueba no vuelve a ejecutarlo;
+no utilizar sus métricas para escoger configuraciones.
+
+### Precisión
+
+El error diario es `predicción - resultado`, en EUR/MWh. Solo se puntúan
+predicciones con etiqueta disponible. No se redondean precios ni errores.
+
+| Campo en `errors_eur_mwh` | Definición |
+| --- | --- |
+| `scored_days` | Número de errores diarios incluidos |
+| `mae` | Media de errores absolutos |
+| `rmse` | Raíz de la media de errores al cuadrado |
+| `bias` | Media de errores con signo (positivo: sobreestimación) |
+| `median_absolute_error` | Mediana de errores absolutos |
+| `p90_absolute_error`, `p95_absolute_error` | Cuantiles de error absoluto (interpolación lineal en el índice (n−1)p) |
+| `max_absolute_error` | Mayor error absoluto |
+
+Se generan resultados globales (`overall`) y por fold (`folds`). Cada
+jornada tiene el mismo peso. El resultado global se calcula sobre todos
+los errores diarios, no promediando las métricas de folds de tamaños
+nominales o efectivos diferentes. MAE y RMSE conservan la unidad original;
+MAE será una referencia inicial, sin afirmar equivalencia con las reglas
+de GiscePool hasta verificarlas. Se evita MAPE por la existencia de precios
+cero y negativos. Si no existen jornadas puntuables, las métricas de error
+son `null`, no cero. No se estiman intervalos de confianza en esta etapa.
+
+### Cobertura operativa y de evaluación
+
+| Campo | Definición |
+| --- | --- |
+| `nominal_days` | Jornadas previstas por el plan |
+| `predicted_days` | Jornadas con predicción |
+| `scored_days` | Jornadas con predicción y resultado |
+| `unscorable_days` | Predicciones sin resultado disponible |
+| `excluded_days` | Jornadas sin predicción, desglosadas por motivo en `excluded_by_reason` |
+| `prediction_coverage` | Predichas / nominales |
+| `scoring_coverage` | Puntuadas / nominales |
+| `scored_prediction_share` | Puntuadas / predichas |
+
+Las coberturas son fracciones entre cero y uno; un denominador cero da
+`null`. Se comprueba que cada fecha de evaluación aparezca una sola vez,
+sea predicha o excluida, y que los recuentos concuerden con el plan. Se
+informan por separado las predicciones y etiquetas puntuadas con evidencia
+reconstruida según los indicadores del motor. Estos indicadores no acreditan
+la disponibilidad histórica de las reglas de calendario. Una predicción
+sin etiqueta no se considera un acierto ni un error.
+
+### Comparación emparejada
+
+Se exige coincidencia de fase, política, snapshot, versiones de motor,
+dataset y política temporal, plan de particiones y base de las etiquetas
+de evaluación. Si ambos experimentos incorporan calendario, sus metadatos
+deben coincidir. Las fechas predichas por ambos deben coincidir en corte,
+resultado y evidencia de etiqueta, incluso cuando los precios son iguales
+pero la revisión difiere. Se permiten distintos modelos, características,
+semillas y parámetros; no se exige igualdad de huellas de entradas porque
+es posible comparar distintas familias de variables.
+
+El informe conserva las métricas globales propias de cada modelo y calcula
+`common_errors_eur_mwh` sobre la intersección exacta de fechas puntuadas.
+Devuelve las fechas comunes, cobertura común y recuentos de fechas puntuadas
+solo por la referencia, solo por el candidato o por ninguno. Los deltas
+`candidate_minus_reference` de MAE, RMSE y sesgo se calculan sobre fechas
+comunes (un delta negativo de MAE/RMSE favorece al candidato). El índice
+`mae_skill = 1 - MAE_candidato / MAE_referencia` es una fracción: positivo
+es mejora, cero empate y negativo deterioro. Es `null` si no hay fechas
+comunes o la referencia tiene MAE cero. Las victorias, derrotas y empates
+comparan errores absolutos diarios sin tolerancia ni redondeo; no son las
+victorias de GiscePool ni pruebas de significación estadística.
+
+La cobertura común puede ser pequeña o sesgada hacia fechas fáciles. No
+se considera automáticamente superior un modelo por obtener menor MAE en
+pocas jornadas; revisar coberturas, fechas, exclusiones y errores extremos.
+Para comparar más de dos candidatos en una única clasificación futura
+convendrá fijar un conjunto común a todos, no ordenar comparaciones de
+pares con intersecciones diferentes. El protocolo y los modelos se fijan
+antes de consultar el bloque de prueba reservado.

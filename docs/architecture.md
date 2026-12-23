@@ -30,9 +30,12 @@ Dataset + plan + SQLite ──> Backtesting engine <── Model factory
                                   │
                                   ▼
                      ExperimentRegistry ──> JSON por SHA-256
+                                                │
+                                                ▼
+                                       Métricas / comparación
 
 --- Pendiente ---
-Métricas / modelos propios / GiscePool
+Modelos propios / GiscePool
 ```
 
 | Componente | Responsabilidad |
@@ -57,6 +60,7 @@ Métricas / modelos propios / GiscePool
 | `backtesting/engine.py` | Ejecución por fold, etiquetas elegibles al ajuste, exclusiones, predicciones y huellas de entradas/etiquetas |
 | `backtesting/fingerprints.py` | Codificación JSON canónica y SHA-256 |
 | `backtesting/registry.py` | Registro local de ejecuciones, metadatos, identificación por contenido y consulta verificada |
+| `backtesting/metrics.py` | Métricas por jornada y fold, cobertura y comparación emparejada de resultados |
 
 `HttpClient` reintenta GET para 429, 500, 502, 503 y 504, con backoff configurado de 0,5 s; no respeta automáticamente `Retry-After`. No registra URLs completas en sus advertencias de adquisición; incluye el código HTTP si existe. Los adaptadores OMIE y ESIOS validan cada jornada antes de guardarla. OMIE consulta el catálogo una vez por ejecución y realiza una pausa de un segundo entre peticiones de ficheros; ESIOS realiza pausas entre peticiones. MIBGAS valida los libros requeridos antes de insertar el lote en SQLite. El caché de ficheros no forma parte de esa transacción SQLite.
 
@@ -117,4 +121,4 @@ El snapshot limita las capturas, pero no es una transacción global de lectura. 
 
 ## Alcance
 
-El esquema conserva valores normalizados y sus referencias temporales, no todos los bytes de respuesta de los proveedores. El dataset se genera en JSON, sin persistencia independiente de sus ejecuciones. Las ejecuciones de backtesting y sus predicciones se pueden registrar en JSON; no existe aún registro independiente de adquisiciones, pesos de modelos ni métricas. La arquitectura futura queda descrita en la [hoja de ruta](roadmap.md).
+El esquema conserva valores normalizados y sus referencias temporales, no todos los bytes de respuesta de los proveedores. El dataset se genera en JSON, sin persistencia independiente de sus ejecuciones. Las ejecuciones de backtesting y sus predicciones se pueden registrar en JSON; no existe aún registro independiente de adquisiciones ni pesos de modelos. Las métricas se derivan de los resultados inmutables, sin almacenar una copia redundante en SQLite ni alterar el ID del experimento. La arquitectura futura queda descrita en la [hoja de ruta](roadmap.md).

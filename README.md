@@ -7,7 +7,7 @@
 
 Motor experimental de predicción del precio del mercado diario ibérico de electricidad. El primer objetivo es estimar el precio medio diario español del día siguiente antes de las 12:40 (hora peninsular) y comparar su rendimiento con referencias estadísticas y las apuestas de GiscePool.
 
-**Estado de desarrollo (fase 2, objetivo `2.0.0.dev2`):** adquisición versionada, auditoría de cobertura, dataset diario con disponibilidad temporal e ingeniería de hasta 105 variables predictivas implementados. La planificación cronológica y el motor de backtesting (API Python, modelos proporcionados por el llamador) están implementados. El registro local de experimentos conserva resultados y huellas de procedencia. Quedan pendientes las métricas y los primeros modelos predictivos propios. La versión instalada continúa siendo `2.0.0.dev1` hasta cerrar la fase.
+**Estado de desarrollo (fase 2, objetivo `2.0.0.dev2`):** adquisición versionada, auditoría de cobertura, dataset diario con disponibilidad temporal e ingeniería de hasta 105 variables predictivas implementados. La planificación cronológica y el motor de backtesting (API Python, modelos proporcionados por el llamador) están implementados. El registro local de experimentos conserva resultados y huellas de procedencia. Las métricas y comparaciones se calculan sobre artefactos registrados sin reentrenar. Quedan pendientes la validación global y los primeros modelos predictivos propios. La versión instalada continúa siendo `2.0.0.dev1` hasta cerrar la fase.
 
 ## Instalación
 
@@ -90,7 +90,11 @@ La API `backtesting.registry.run_experiment` ejecuta y registra un backtest con 
 ```bash
 guess-omie-price experiments list --phase validation
 guess-omie-price experiments show <experiment_id>
+guess-omie-price experiments metrics <experiment_id>
+guess-omie-price experiments compare <reference_id> <candidate_id>
 ```
+
+La comparación empareja únicamente jornadas evaluables comunes con la misma evidencia de etiqueta y protocolo. Se informa también la cobertura de cada modelo; no se mezclan validación, prueba ni políticas temporales.
 
 Véase [registro de experimentos](docs/backtesting.md#263--registro-de-experimentos-y-reproducibilidad) para el contrato de configuración y las limitaciones de reproducibilidad.
 
