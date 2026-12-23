@@ -5,11 +5,11 @@ from statistics import mean
 
 from guess_omie_price.dataset.availability import POLICIES, POLICY_VERSION, prediction_cutoff
 from guess_omie_price.dataset.selection import SelectedObservation, select_feature_versions
-from guess_omie_price.dataset import market
+from guess_omie_price.dataset import energy, market
 from guess_omie_price.sources import esios, mibgas, omie
 from guess_omie_price.sources.base import Observation, as_utc
 
-DATASET_VERSION = '3'
+DATASET_VERSION = '4'
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,10 +24,11 @@ class FeatureSpec:
     required: bool
     delivery_offsets: tuple[int, ...] | None = None
     output_unit: str | None = None
+    dependencies: tuple[energy.Dependency, ...] | None = None
 
 
-def feature_catalog(*, include_market=False) -> tuple[FeatureSpec, ...]:
-    """Stable base columns, optionally extended with market-derived inputs."""
+def feature_catalog(*, include_market=False, include_energy=False) -> tuple[FeatureSpec, ...]:
+    """Stable base columns, optionally extended with market and energy inputs."""
     features = [
         FeatureSpec(f'omie_{zone.lower()}_lag1', omie.SOURCE, omie.INDICATOR,
                     zone, omie.UNIT, -1, 'mean', True)
@@ -58,6 +59,14 @@ def feature_catalog(*, include_market=False) -> tuple[FeatureSpec, ...]:
                     f'omie_{zone.lower()}_{metric.suffix}', omie.SOURCE,
                     omie.INDICATOR, zone, omie.UNIT, max(metric.offsets),
                     metric.aggregation, False, metric.offsets, metric.unit))
+    if include_energy:
+        for metric in energy.METRICS:
+            source = esios if metric.source == esios.SOURCE else mibgas
+            offsets = tuple(sorted({d.delivery_offset for d in metric.dependencies}))
+            features.append(FeatureSpec(
+                metric.name, metric.source, metric.dependencies[0].indicator,
+                source.ZONE, source.UNIT, max(offsets), metric.operation, False,
+                offsets, metric.unit, metric.dependencies))
     return tuple(features)
 
 
@@ -261,6 +270,33 @@ def _market_features(store, features, day, snapshot, policy, clock, price_histor
             features[f'{prefix}_{metric.suffix}'] = FeatureValue(value, quality, evidence)
 
 
+def _energy_features(features, base_catalog, day, snapshot, policy, clock, gas_history):
+    # Reuse the exact selected base inputs; only missing historical dependencies
+    # require new selection, always at this row's cutoff.
+    inputs = {(s.source, s.indicator, s.delivery_offset): features[s.name]
+              for s in base_catalog}
+    for metric in energy.METRICS:
+        dependencies = []
+        for dep in metric.dependencies:
+            key = (metric.source, dep.indicator, dep.delivery_offset)
+            if key not in inputs:
+                # All forecast dependencies are already in the base catalog.
+                if metric.source != mibgas.SOURCE:
+                    raise ValueError(f'Unknown forecast dependency: {dep.indicator}')
+                spec = FeatureSpec('', metric.source, dep.indicator, mibgas.ZONE,
+                                   mibgas.UNIT, dep.delivery_offset, 'value', False)
+                inputs[key] = _feature(gas_history, spec, day, snapshot, policy, clock)
+            dependencies.append(inputs[key])
+        quality = Quality(*(sum(getattr(f.quality, attr) for f in dependencies)
+                            for attr in ('expected', 'present', 'unexpected', 'reconstructed')))
+        evidence = tuple(s for f in dependencies for s in f.selected)
+        value = None
+        if quality.complete:
+            curves = [tuple(s.observation for s in f.selected) for f in dependencies]
+            value = energy.calculate(metric, curves)
+        features[metric.name] = FeatureValue(value, quality, evidence)
+
+
 def _target(store, day, snapshot_at):
     """Retrospective label, never assessed or selected as an input feature."""
     intervals = omie.delivery_intervals(day)
@@ -281,7 +317,8 @@ def _target(store, day, snapshot_at):
 
 def build_daily_dataset(store, start: date, end: date, *, snapshot_at: datetime,
                         policy: str = 'strict', clock: time = time(12, 35),
-                        include_market: bool = False) -> DailyDataset:
+                        include_market: bool = False,
+                        include_energy: bool = False) -> DailyDataset:
     """One row per requested day, including incomplete days without imputation.
 
     Complete means required inputs and retrospective label exist. It does not
@@ -296,15 +333,20 @@ def build_daily_dataset(store, start: date, end: date, *, snapshot_at: datetime,
     if snapshot < prediction_cutoff(end, clock):
         raise ValueError('Snapshot cannot precede the last prediction cutoff')
     base_catalog = feature_catalog()
-    catalog = feature_catalog(include_market=include_market)
+    catalog = feature_catalog(include_market=include_market, include_energy=include_energy)
     history = market.PriceHistory(store) if include_market else None
+    gas_history = energy.GasHistory(store) if include_energy else None
     rows = []
     for day in omie.delivery_dates(start, end):
-        features = {spec.name: _feature(store, spec, day, snapshot, policy, clock,
+        features = {spec.name: _feature(
+                        gas_history if include_energy and spec.source == mibgas.SOURCE else store,
+                        spec, day, snapshot, policy, clock,
                                         price_history=history)
                     for spec in base_catalog}
         if include_market:
             _market_features(store, features, day, snapshot, policy, clock, history)
+        if include_energy:
+            _energy_features(features, base_catalog, day, snapshot, policy, clock, gas_history)
         required = tuple(spec.name for spec in catalog
                          if spec.required and features[spec.name].value is None)
         optional = tuple(spec.name for spec in catalog

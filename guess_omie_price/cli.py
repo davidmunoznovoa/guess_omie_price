@@ -93,6 +93,8 @@ def main(argv=None):
                          help='Local prediction time on D-1 (default: 12:35)')
     dataset.add_argument('--market-features', action='store_true',
                          help='Include optional historical electricity-market features')
+    dataset.add_argument('--energy-features', action='store_true',
+                         help='Include optional energy fundamentals and gas-market features')
     detail = dataset.add_mutually_exclusive_group()
     detail.add_argument('--summary-only', action='store_true')
     detail.add_argument('--include-evidence', action='store_true')
@@ -142,7 +144,8 @@ def main(argv=None):
                 result = build_daily_dataset(
                     store, args.start, args.end, policy=args.policy,
                     snapshot_at=args.snapshot_at if args.snapshot_at is not None else datetime.now(UTC),
-                    clock=args.cutoff, include_market=args.market_features)
+                    clock=args.cutoff, include_market=args.market_features,
+                    include_energy=args.energy_features)
                 print(json.dumps(result.to_dict(summary_only=args.summary_only,
                                                 include_evidence=args.include_evidence), indent=2))
             else:

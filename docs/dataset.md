@@ -32,7 +32,7 @@ evidencia, que puede producir JSON de gran tamaño. La selección no es una
 transacción global de lectura: construir el corpus definitivo sin
 importaciones concurrentes.
 
-## Columnas iniciales (versión 3)
+## Columnas iniciales (versión 4)
 
 El catálogo JSON identifica nombre, fuente, indicador, zona, unidad,
 desplazamiento de entrega respecto a D, agregación y obligatoriedad.
@@ -148,7 +148,7 @@ del dataset exportado. En el corpus que comienza el 4 de enero de 2023,
 la primera fecha con 14 días anteriores potencialmente completos es el
 18 de enero de 2023.
 
-El conjunto ampliado contiene 53 columnas antes de las próximas etapas.
+El conjunto ampliado con `--market-features` contiene 53 columnas.
 Usar `--summary-only` para auditar ausencias y un rango corto con
 `--include-evidence` para inspeccionar revisiones y reglas de selección:
 la evidencia se repite por variable en el JSON y puede ocupar mucho espacio.
@@ -157,6 +157,92 @@ concurrentes. No se han seleccionado las variables por correlación ni se
 ha establecido su capacidad predictiva; esto corresponde al entrenamiento
 y la evaluación cronológicos.
 
-No se realizan aún imputaciones, escalado, cálculo de demanda residual,
-variables de calendario ni selección de variables. Tampoco se mezclan los
-resultados estrictos y reconstruidos.
+## Ingeniería de variables: fundamentos energéticos (2.5.2)
+
+Activar con `--energy-features` (API: `include_energy=True`), de forma
+independiente de `--market-features`. Se añaden 33 columnas opcionales:
+20 de ESIOS y 13 de MIBGAS. Ambos grupos activados producen 86 entradas
+predictivas, frente a las 21 originales. La versión 4 añade al catálogo
+`dependencies`: lista ordenada de pares `indicator` y `delivery_offset`
+para las variables que combinan varias series o entregas de una misma
+fuente. `source`, `zone` y `unit` identifican la fuente y unidad originales;
+`indicator` identifica la primera dependencia y `output_unit` la unidad
+del resultado. `delivery_offsets` contiene los desplazamientos distintos.
+
+```bash
+guess-omie-price dataset --from 2023-02-01 --to 2023-02-28 \
+    --policy reconstructed --market-features --energy-features --summary-only
+```
+
+### Previsiones ESIOS del día D
+
+Todas las dependencias corresponden a las previsiones D+1 disponibles en
+el corte de la fila. Se utilizan los periodos horarios reales en UTC.
+La potencia media de cada intervalo es su energía dividida por su duración
+real (una hora). Las medias de potencia normalizan las jornadas de 23,
+24 y 25 horas sin alterar las sumas de energía originales.
+
+| Variable | Definición | Unidad |
+| --- | --- | --- |
+| `esios_{demand,wind,pv,wind_pv}_mean_mw` | Media de potencia horaria prevista | MW |
+| `esios_residual_energy_mwh` | Suma de demanda menos eólica+fotovoltaica por intervalo | MWh |
+| `esios_residual_mean_mw` | Media horaria de demanda menos eólica+fotovoltaica | MW |
+| `esios_{wind,pv,wind_pv}_share` | Energía prevista de la tecnología dividida por la demanda total prevista | 1 |
+| `esios_{demand,residual}_{min,max,std}` | Mínimo, máximo y desviación típica poblacional de potencia horaria | MW |
+| `esios_{demand,residual}_ramp_up` | Mayor incremento positivo entre horas UTC consecutivas, cero si no hay ninguno | MW/h |
+| `esios_{demand,residual}_ramp_down` | Magnitud de la mayor disminución entre horas UTC consecutivas, cero si no hay ninguna | MW/h |
+| `esios_residual_evening_minus_midday_mw` | Media residual de 18:00–22:00 menos media de 12:00–16:00 (hora local, extremos superiores excluidos) | MW |
+
+Se emplea directamente el indicador conjunto 10358 para la demanda
+residual, sin sustituirlo por una suma de series individuales. Las cuotas
+individuales utilizan 1777 y 1779. La consistencia de las tres series se
+audita en `coverage`; aquí no se inventan ni corrigen previsiones. La
+residual solo descuenta eólica y fotovoltaica: no es una estimación de
+generación térmica, no incluye otras tecnologías ni flujos transfronterizos.
+Se conservan residuales negativos y cuotas superiores a uno si se producen.
+Si la demanda total es cero, las cuotas son `null` aunque sus datos estén
+completos (la calidad describe cobertura, no la definición matemática).
+Las rampas no se calculan entre jornadas, ni se fusiona la hora repetida
+de otoño. Las franjas locales se definen como hipótesis de trabajo, no
+como periodos tarifarios ni horas oficiales de punta.
+
+### MIBGAS
+
+Los retardos y ventanas se calculan sobre el precio de subasta PVB D+1,
+por fecha de entrega de gas (cada día empieza a las 06:00 locales). Para
+la entrega D la sesión D+1 corresponde a D−1; se mantiene su política de
+disponibilidad existente. Las ventanas incluyen D, porque su subasta es
+candidata antes del corte, y no sustituyen precios de subasta por cierres.
+
+| Variable | Definición (EUR/MWh) |
+| --- | --- |
+| `pvb_d1_auction_price_lag1`, `..._lag7` | Precio de subasta D+1 de las entregas D−1 y D−7 |
+| `pvb_d1_auction_price_rolling_{mean,std}_{3,7}d` | Media y desviación típica poblacional de 3/7 entregas consecutivas hasta D inclusive |
+| `pvb_d1_auction_price_change_1d` | Subasta D+1 de D menos la de D−1 |
+| `pvb_d1_auction_minus_d{2,3}_{auction,reference}` | Subasta D+1 menos subasta o referencia D+2/D+3 para la misma entrega D |
+| `pvb_d2_reference_minus_d3_reference` | Referencia D+2 menos referencia D+3 para D |
+| `pvb_d1_auction_minus_api_lag1` | Subasta D+1 para D menos índice API Day-Ahead de D−1 (entregas distintas) |
+
+Las ventanas no saltan días sin precio. Los diferenciales entre sesiones
+miden cambios en cotizaciones para la misma entrega; no son una curva
+forward de una única sesión. No se usa el cierre D+1 de D, que aún no
+estaría disponible. Las variables de gas permanecen opcionales y sujetas
+a las hipótesis de reconstrucción existentes. No se estima un coste
+marginal térmico sin datos de CO2, eficiencias y otros costes.
+
+### Calidad y trazabilidad
+
+Se reutilizan los valores base seleccionados en el mismo corte y se
+selecciona cada retardo adicional con ese mismo corte y snapshot. Solo
+se cachean candidatos brutos de gas durante una construcción. Cada
+variable conserva todas las observaciones y decisiones de sus dependencias;
+la calidad suma los contadores por serie e intervalo. Si falta un
+intervalo requerido por una transformación, su valor es `null`. No se
+modifica la definición de `complete` ni se descartan filas por ausencias
+opcionales. La primera entrega con retardos gasistas de siete días en
+un corpus iniciado el 4 de enero es el 11 de enero, si están disponibles.
+
+No se realizan imputaciones, escalado, variables de calendario ni selección
+de variables por su capacidad predictiva. No se mezclan resultados
+estrictos y reconstruidos. La evaluación cronológica deberá establecer
+la utilidad real de cada grupo de variables.

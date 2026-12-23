@@ -156,7 +156,7 @@ with description('Electricity market feature engineering'):
             with patch('guess_omie_price.cli.version', return_value='2.0.0.dev1'), redirect_stdout(output):
                 assert main(args) == 0
             payload = json.loads(output.getvalue())
-            assert payload['dataset_version'] == '3'
+            assert payload['dataset_version'] == '4'
             specs = {s['name']: s for s in payload['feature_catalog']}
             assert specs['omie_es_lag1_negative_share']['output_unit'] == '1'
             assert specs['omie_es_rolling_mean_3d']['delivery_offsets'] == [-3, -2, -1]
