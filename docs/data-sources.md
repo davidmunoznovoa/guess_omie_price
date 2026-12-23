@@ -1,6 +1,6 @@
 # Catálogo de fuentes de datos
 
-Las fechas de `fetch --from/--to` son fechas locales de entrega inclusivas. Las observaciones conservan la resolución y unidad de origen. Se almacenan 21 combinaciones fuente/indicador/zona/unidad: dos OMIE, cuatro ESIOS y quince MIBGAS. El calendario añade diez variables calculadas, no persistidas.
+Las fechas de `fetch --from/--to` son fechas locales de entrega inclusivas. Las observaciones conservan la resolución y unidad de origen. Se almacenan 21 combinaciones fuente/indicador/zona/unidad: dos OMIE, cuatro ESIOS y quince MIBGAS. El comando `calendar` genera diez variables por país, no persistidas; el dataset combina ambos calendarios en 19 variables opcionales (incluidas las cíclicas). Véase [dataset diario](dataset.md).
 
 ## OMIE
 
@@ -77,7 +77,7 @@ El intervalo de gas comienza a las 06:00 locales y termina a las 06:00 del día 
 | 2025-10-25 | 24 | 25 |
 | 2025-10-26 | 25 | 24 |
 
-La caché `data/mibgas/` almacena un Excel vigente por año y un `.capture.json` con SHA-256 y fecha de primera captura/importación local registrada de ese contenido. Se reutilizan históricos; el año en curso se actualiza por defecto. `--local-only` exige libros locales, `--refresh` fuerza descarga (son incompatibles). Se valida el contenido antes de sustituir un Excel descargado. Para entregas del 1 al 3 de enero se consulta también el año anterior por las negociaciones previas. Se soportan entregas desde 2023; el formato de negociación de 2022 aún no está validado. Se han comprobado importaciones parciales reales de 2025/2026 y sus formatos; la cobertura de todos los años sigue pendiente.
+La caché `data/mibgas/` almacena un Excel vigente por año y un `.capture.json` con SHA-256 y fecha de primera captura/importación local registrada de ese contenido. Se reutilizan históricos; el año en curso se actualiza por defecto. `--local-only` exige libros locales, `--refresh` fuerza descarga (son incompatibles). Se valida el contenido antes de sustituir un Excel descargado. Para entregas del 1 al 3 de enero se consulta también el año anterior por las negociaciones previas. Se soportan entregas desde 2023; el formato de negociación de 2022 aún no está validado. Se han importado los cuatro Excel de 2023–2026 para entregas del 04/01/2023 al 21/12/2026: 20.727 observaciones, 95,43 % del máximo teórico, con nueve series completas. Véase [auditoría de cobertura](coverage.md) para el alcance y las limitaciones.
 
 ## Calendario
 
@@ -96,4 +96,4 @@ Generación local mediante `holidays`, festivos nacionales de España o Portugal
 | `is_bridge_day` | Laborable entre dos días no laborables (0/1) |
 | `day_duration_hours` | Duración real de la jornada eléctrica (23/24/25) |
 
-Registrar versiones de `holidays` y de las reglas de zona horaria al construir datasets reproducibles. Para las fechas futuras o históricas, no se presupone que el calendario actual reproduzca exactamente lo que se conocía en cada fecha pasada.
+El dataset con `--calendar-features` registra versiones de `holidays` y `tzdata` (si existe), así como la huella SHA-256 de las reglas Europe/Madrid localizadas. Para las fechas futuras o históricas, no se presupone que el calendario actual reproduzca exactamente lo que se conocía en cada fecha pasada.

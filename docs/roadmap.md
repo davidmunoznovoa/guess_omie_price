@@ -4,17 +4,30 @@ Plan incremental del motor experimental `guess_omie_price`. Las numeraciones son
 
 | Fase | Objetivo | Estado |
 | --- | --- | --- |
-| 1 | Modernización, SQLite, OMIE, ESIOS, MIBGAS y calendario | Implementada; revisión y fusión pendientes |
-| 2 | Dataset histórico, disponibilidad temporal y framework de backtesting | Pendiente |
+| 1 | Modernización, SQLite, OMIE, ESIOS, MIBGAS y calendario | Completada y fusionada (`v2.0.0.dev1`) |
+| 2 | Dataset histórico, disponibilidad temporal y framework de backtesting | En curso (PR #4; dataset e ingeniería implementados) |
 | 3 | Baselines y modelo de días similares | Pendiente |
 | 4 | Regresión y aprendizaje automático | Pendiente |
 | 5 | Ensemble, comparación y selección de modelos | Pendiente |
 | 6 | Predicción diaria automatizada y GiscePool | Pendiente |
 | 7 | Modelos físico-económicos y predicción de curvas cuarto-horarias | Exploratoria |
 
-## Próxima fase
+## Fase 2: estado intermedio
 
-Construir un dataset diario reproducible, empezando por un intervalo histórico validado. Definir etiquetas, fecha de corte y políticas estricta y reconstruida de disponibilidad. Examinar cobertura, revisiones, granularidad y unidades de las fuentes. Crear variables de calendario, demanda residual y otras características de generación y coste del gas. Implementar evaluación cronológica y métricas antes de entrenar modelos.
+| Etapa | Estado |
+| --- | --- |
+| 2.1 — Disponibilidad temporal | Implementada (política v2) |
+| 2.2 — Adquisición histórica | Adquisición implementada; conservar auditoría global del corpus 2023–2026 |
+| 2.3 — Cobertura, calidad y consistencia | Implementada y validada con muestras reales |
+| 2.4 — Dataset diario | Implementado (formato v5) |
+| 2.5 — Ingeniería de variables | Completada: 105 entradas candidatas (21 base + 84 derivadas) |
+| 2.6 — Backtesting cronológico | Siguiente |
+| 2.7 — Métricas de evaluación | Pendiente |
+| 2.8 — Documentación y validación final | Actualización intermedia; cierre pendiente |
+
+La etapa 2.6 deberá definir particiones expansivas/deslizantes, una interfaz de evaluación independiente de los modelos y un registro reproducible de experimentos. Las etiquetas de entrenamiento han de seleccionarse según el corte de entrenamiento, sin reutilizar revisiones futuras del resultado retrospectivo. Las transformaciones aprendidas, imputaciones y selección de variables se ajustarán exclusivamente con datos de entrenamiento. Las métricas se implementarán antes de los primeros modelos; no se atribuye todavía utilidad predictiva a las 105 entradas.
+
+Objetivo de versión de la fase: `2.0.0.dev2`, sin release pública. La fase 3 introducirá las primeras predicciones y comparaciones con baselines.
 
 ## Objetivos experimentales
 
@@ -28,16 +41,18 @@ Estos son objetivos, no resultados conseguidos. No se presupone que un modelo m�
 
 | Prioridad | Pendiente |
 | --- | --- |
-| Alta | Acreditar disponibilidad histórica y revisiones OMIE `.1` y posteriores |
+| Alta | Acreditar la publicación exacta de revisiones OMIE y el significado/zona horaria de «Modificado» (descubrimiento y persistencia ya implementados) |
 | Alta | Interpretar `values_updated_at` de ESIOS y acreditar versiones previas al corte |
 | Alta | Acreditar publicación de apertura/cierre e índices MIBGAS; evitar mezclar sesión y entrega |
-| Alta | Medir cobertura y huecos, y definir reglas de calidad del dataset |
+| Alta | Auditar el corpus completo y cuantificar elegibilidad histórica de ESIOS y OMIE; las reglas e informes de cobertura ya están implementados |
 | Alta | Comprobar condiciones de redistribución y atribución de fixtures externas |
 | Media | Validar formato MIBGAS 2022 para negociaciones de entregas de enero de 2023 |
 | Media | Investigar identidad explícita de sesión, productos de fin de semana y conservación de capturas crudas |
 | Media | Fijar dependencias y datos para experimentos reproducibles |
 | Media | Revisar ritmo de descarga, `Retry-After` y adquisición de históricos masivos |
-| Baja | Festivos autonómicos ponderados, otras variables meteorológicas y fundamentales |
+| Baja | Festivos autonómicos ponderados y meteorología histórica de previsión (no observaciones futuras), según la iniciativa abierta en el repositorio; variables fundamentales adicionales |
 | Baja | Retirar getters heredados y dependencias que queden sin uso |
+
+Para una aproximación físico-económica futura, investigar derechos de CO₂, eficiencias y costes de generación, hidráulica, disponibilidad nuclear e interconexiones. La demanda residual actual solo descuenta eólica y fotovoltaica.
 
 La investigación metodológica de la fase 2 es un requisito para evaluar modelos con rigor, no una tarea opcional que deba posponerse hasta después de entrenarlos.

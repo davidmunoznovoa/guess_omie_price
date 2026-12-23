@@ -7,7 +7,7 @@
 
 Motor experimental de predicción del precio del mercado diario ibérico de electricidad. El primer objetivo es estimar el precio medio diario español del día siguiente antes de las 12:40 (hora peninsular) y comparar su rendimiento con referencias estadísticas y las apuestas de GiscePool.
 
-**Estado actual (2.0.0.dev1):** infraestructura de datos implementada. Permite adquirir, validar y almacenar históricos de OMIE, previsiones D+1 de ESIOS y precios de MIBGAS, así como generar variables de calendario. Todavía no genera predicciones ni ejecuta backtests.
+**Estado de desarrollo (fase 2, objetivo `2.0.0.dev2`):** adquisición versionada, auditoría de cobertura, dataset diario con disponibilidad temporal e ingeniería de hasta 105 variables predictivas implementados. El motor de backtesting y sus métricas siguen pendientes. Todavía no genera predicciones. La versión instalada continúa siendo `2.0.0.dev1` hasta cerrar la fase.
 
 ## Instalación
 
@@ -52,6 +52,27 @@ Los rangos `--from` y `--to` son fechas de entrega inclusivas. `price` consulta 
 
 La base de datos se guarda en `data/guess_omie_price.sqlite3`; se puede cambiar mediante `GUESS_OMIE_DB` o `--db` antes del subcomando. MIBGAS usa `data/mibgas/` por defecto (`--cache-dir` en `fetch`). `--refresh` permite recapturar datos; su comportamiento depende de la fuente. Consultar `guess-omie-price --help` y `guess-omie-price fetch --help`.
 
+## Cobertura y dataset diario
+
+```bash
+# Auditar la adquisición: 6 series obligatorias y 15 opcionales
+guess-omie-price coverage --from 2025-03-24 --to 2025-04-06
+
+# Dataset básico, con disponibilidad estricta por defecto
+guess-omie-price dataset --from 2025-03-24 --to 2025-04-06 --summary-only
+
+# Dataset ampliado para investigación retrospectiva
+guess-omie-price dataset --from 2025-03-24 --to 2025-04-06 \
+    --policy reconstructed --market-features --energy-features \
+    --calendar-features --summary-only
+```
+
+El dataset contiene una fila por fecha de entrega D, con entradas seleccionadas al corte D−1 a las 12:35 (Europe/Madrid) y la etiqueta OMIE ES separada. Los tres grupos de ingeniería de variables son independientes y opcionales: 32 de mercado eléctrico, 33 de fundamentos energéticos y 19 de calendario, sobre 21 entradas base. No se imputan los valores ausentes ni se entrenan modelos.
+
+`--cutoff HH:MM` permite modificar el corte antes de las 12:40; `--snapshot-at` fija el límite de captura del experimento (ISO 8601 con zona horaria). Sin `--summary-only` se incluyen las filas; `--include-evidence` añade observaciones y decisiones de selección, por lo que conviene usarlo con rangos cortos. Para auditar o construir el corpus definitivo, detener las importaciones concurrentes.
+
+OMIE consulta el catálogo una vez por ejecución de `fetch omie`, descarga las revisiones anunciadas aún no capturadas y conserva las anteriores. Repetir la descarga sobre históricos previos a la migración 2→3 reconcilia sus revisiones sin atribuir identidades retrospectivamente. Véanse [catálogo de fuentes](docs/data-sources.md), [cobertura](docs/coverage.md) y [dataset diario](docs/dataset.md).
+
 ## Fuentes de datos
 
 | Fuente | Datos | Resolución |
@@ -61,7 +82,7 @@ La base de datos se guarda en `data/guess_omie_price.sqlite3`; se puede cambiar 
 | [MIBGAS](https://www.mibgas.es/) | Índices PVB, precios de sesión y desbalances ES | Día de gas |
 | Calendario | Laboralidad, festivos nacionales ES/PT y duración del día eléctrico | Diaria |
 
-**Limitación importante:** almacenar un histórico no demuestra que esa versión estuviera disponible en su fecha original. La política temporal actual no atribuye fechas de publicación retrospectivas sin evidencia. Véase [disponibilidad temporal](docs/temporal-availability.md).
+**Limitación importante:** almacenar un histórico no demuestra que esa versión estuviera disponible en su fecha original. La política `strict` exige evidencia temporal; `reconstructed` admite hipótesis explícitas y versionadas, sin alterar los metadatos de publicación. Los resultados de ambas políticas deben distinguirse. Véase [disponibilidad temporal](docs/temporal-availability.md).
 
 ## Desarrollo y documentación
 
@@ -73,6 +94,8 @@ mamba spec/unit
 - [Arquitectura y persistencia](docs/architecture.md)
 - [Catálogo de datos](docs/data-sources.md)
 - [Disponibilidad temporal y metodología](docs/temporal-availability.md)
+- [Auditoría de cobertura y calidad](docs/coverage.md)
+- [Dataset diario e ingeniería de variables](docs/dataset.md)
 - [Desarrollo y pruebas](docs/development.md)
 - [Hoja de ruta y deuda técnica](docs/roadmap.md)
 - [Historial de cambios](CHANGELOG.md)

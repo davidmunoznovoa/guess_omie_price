@@ -7,7 +7,8 @@ guess-omie-price coverage --from 2025-03-24 --to 2025-04-06
 El informe JSON examina las 21 series del catálogo, aunque una serie todavía no
 exista en SQLite. El rango corresponde a fechas de entrega inclusivas. Se fija
 un instante `as_of` al comenzar y se consulta la última versión disponible de
-cada intervalo y unidad. Las recapturas no aumentan el número de periodos válidos.
+cada intervalo y unidad; para OMIE se prioriza la revisión numérica mayor
+disponible. Las recapturas no aumentan el número de periodos válidos.
 No se descargan datos ni se modifica ninguna observación.
 
 - OMIE: intervalos UTC de duración real, horarios hasta septiembre de 2025 y
@@ -33,4 +34,24 @@ son advertencias, no se corrigen ni se sustituyen valores originales.
 El informe describe la cobertura almacenada, no acredita que una versión
 existiera antes del corte de predicción. Tampoco es un snapshot transaccional
 frente a importaciones concurrentes: ejecutar el informe sin descargas en curso.
-Las políticas estricta y reconstruida se aplicarán al construir el dataset.
+Las políticas estricta y reconstruida se aplican al construir el [dataset](dataset.md).
+
+## Corpus experimental y validaciones iniciales
+
+Rango objetivo: 2023-01-04 a 2026-12-21 (1.448 jornadas). MIBGAS se ha
+importado desde los cuatro Excel anuales: 20.727 observaciones sobre un
+máximo teórico de 21.720 (95,43 %). Nueve series tienen cobertura completa,
+incluido el precio de subasta D+1; 907 de las 993 ausencias corresponden
+a las subastas D+2/D+3. Las ausencias no prueban por sí solas falta de negociación.
+
+Las dos muestras de 2025 (24/03–06/04 y 25/09–06/10) y la muestra de enero
+de 2023 (04/01–31/01) presentaron cero huecos obligatorios y cero intervalos
+inesperados, con 1.295 comparaciones renovables sin discrepancias sobre la
+tolerancia. Son resultados parciales registrados antes de completar la
+auditoría global; las nuevas capturas y revisiones pueden modificar los
+informes posteriores. No certifican elegibilidad histórica ni ausencia de
+huecos en todo el corpus.
+
+Repetir el informe sobre todo el rango al finalizar adquisición y
+reconciliación de OMIE; guardar los resultados junto al resumen del dataset
+estricto y reconstruido (véase [desarrollo](development.md)).

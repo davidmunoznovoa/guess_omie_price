@@ -2,8 +2,8 @@
 
 El constructor `guess_omie_price.dataset.daily.build_daily_dataset` genera
 una fila por fecha de entrega D, incluidos los días incompletos. Es la
-primera capa supervisada, anterior a la ingeniería de variables y al
-backtesting. La etiqueta es la media aritmética de los precios marginales
+capa supervisada con grupos opcionales de ingeniería de variables, anterior
+al backtesting. La etiqueta es la media aritmética de los precios marginales
 OMIE ES de D, sin redondear.
 
 ## Comando
@@ -32,10 +32,21 @@ evidencia, que puede producir JSON de gran tamaño. La selección no es una
 transacción global de lectura: construir el corpus definitivo sin
 importaciones concurrentes.
 
-## Columnas iniciales (versión 4)
+## Columnas base y grupos opcionales (formato 5)
 
 El catálogo JSON identifica nombre, fuente, indicador, zona, unidad,
 desplazamiento de entrega respecto a D, agregación y obligatoriedad.
+
+| Grupo | Entradas | Activación |
+| --- | ---: | --- |
+| Base (OMIE, ESIOS, MIBGAS) | 21 | Siempre |
+| Mercado eléctrico | 32 | `--market-features` |
+| Fundamentos energéticos | 33 | `--energy-features` |
+| Calendario y estacionalidad | 19 | `--calendar-features` |
+| Total ampliado | 105 | Los tres grupos |
+
+Los grupos se pueden combinar independientemente. Las 84 entradas nuevas
+son opcionales; los modelos futuros declararán sus requisitos particulares.
 
 | Variables | Entrega | Agregación | Obligatorias |
 | --- | --- | --- | --- |
@@ -67,7 +78,7 @@ válidos. El informe de cobertura sigue siendo necesario para auditar
 otras unidades e intervalos fuera de los rangos seleccionados.
 
 `complete` indica que existen las seis entradas obligatorias y la etiqueta;
-las quince entradas de gas son opcionales. Se conservan las fechas
+las quince entradas de gas y las 84 entradas derivadas son opcionales. Se conservan las fechas
 incompletas para contabilizarlas explícitamente. Para que el primer día de
 un rango tenga sus retardos, debe existir también el día anterior en la
 base de datos. `reconstructed` indica que al menos un valor de entrada
@@ -97,7 +108,7 @@ pueden utilizarse para evaluar frente al resultado congelado en el snapshot.
 ## Ingeniería de variables: mercado eléctrico (2.5.1)
 
 Activar el conjunto ampliado mediante `--market-features` (API:
-`include_market=True`). Sin esta opción se conservan las 21 columnas
+`include_market=True`). Sin esta opción y sin los otros grupos se conservan las 21 columnas
 originales. La versión 3 del formato incorpora `delivery_offsets` (días
 naturales respecto a D) y `output_unit` para identificar las dependencias
 exactas y las unidades de las variables derivadas. `unit` sigue describiendo
@@ -242,8 +253,8 @@ modifica la definición de `complete` ni se descartan filas por ausencias
 opcionales. La primera entrega con retardos gasistas de siete días en
 un corpus iniciado el 4 de enero es el 11 de enero, si están disponibles.
 
-Este bloque no realiza imputaciones, escalado, generación de variables de
-calendario ni selección de variables por su capacidad predictiva. No se mezclan resultados
+Este bloque no realiza imputaciones, escalado ni selección de variables
+por su capacidad predictiva; el calendario pertenece a un grupo independiente. No se mezclan resultados
 estrictos y reconstruidos. La evaluación cronológica deberá establecer
 la utilidad real de cada grupo de variables.
 

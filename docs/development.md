@@ -11,7 +11,7 @@ mamba spec/unit
 
 El proyecto declara Python >=3.13 y la CI prueba 3.13. Se utiliza Mamba 0.11.3. La CI (`.github/workflows/python3.13-app.yml`) se ejecuta en pushes a `master` y pull requests hacia `master`; instala dependencias, ejecuta la suite unitaria y comprueba `--version`, `init` y `status` con una base temporal.
 
-La validación local de las cuatro etapas iniciales obtuvo 41 ejemplos sin errores. La advertencia HTTP de timeout puede aparecer en la prueba que simula ese fallo. No supone por sí misma un fallo de la suite. No se afirma que la cobertura sea completa.
+La fase 1 se cerró con 41 ejemplos sin errores; la fase 2, hasta el bloque 2.5.3, cuenta con 119 ejemplos superados localmente en Python 3.13 y Mamba. Este recuento no implica cobertura de todo el histórico ni validación del backtesting. La advertencia HTTP de timeout puede aparecer en la prueba que simula ese fallo. No supone por sí misma un fallo de la suite. No se afirma que la cobertura sea completa.
 
 ## Pruebas y fixtures
 
@@ -22,6 +22,14 @@ La validación local de las cuatro etapas iniciales obtuvo 41 ejemplos sin error
 | `esios_spec.py` | Indicadores, geografía, timestamps, migración y descarga |
 | `mibgas_spec.py` | Excel, caché, celdas vacías, sesiones entre años |
 | `calendar_spec.py` | Festivos, puentes, año bisiesto y duración eléctrica |
+| `availability_spec.py` | Políticas estricta/reconstruida y corte temporal |
+| `coverage_spec.py` | Cobertura, series obligatorias/opcionales y consistencia renovable |
+| `selection_spec.py` | Selección de versiones, evidencia y snapshot |
+| `daily_dataset_spec.py` | Alineación, calidad, entradas y etiqueta separada |
+| `omie_revision_spec.py` | Revisiones, reconciliación y migración |
+| `market_features_spec.py` | Retardos y ventanas, granularidad y revisiones tardías |
+| `energy_features_spec.py` | Demanda residual, perfiles y cotizaciones gasistas |
+| `seasonality_spec.py` | Calendario, ciclos y metadatos |
 
 Las fixtures OMIE y ESIOS reproducen las respuestas reales de las fuentes, incluyendo cambios de hora. Los tests MIBGAS construyen libros representativos en memoria. Las pruebas unitarias no requieren tokens ni red. Los tests originales en `spec/integration/` son pruebas de red heredadas, no una suite de integración v2; no se ejecutan en CI y pueden fallar por cambios de formatos. La documentación original se mantiene en `legacy-v1.md`.
 
@@ -34,6 +42,24 @@ Al añadir una fuente: implementar `DataSource`, reutilizar `HttpClient`, valida
 - No versionar `data/`, `.venv/`, `.env` ni bases locales o Excel completos. Si se usan rutas personalizadas, comprobar que tampoco se añadan al repositorio.
 - Usar `ESIOS_TOKEN` como variable de entorno; no imprimirlo ni introducirlo en URLs. Evitar compartir trazas de depuración sin revisarlas.
 - Registrar versiones de Python y dependencias en experimentos; los rangos de `pyproject.toml` no son un lockfile reproducible.
+
+## Validación del corpus experimental
+
+El rango inicial de trabajo es 2023-01-04 a 2026-12-21, ambos incluidos. Una vez detenidas las importaciones, ejecutar:
+
+```bash
+guess-omie-price coverage --from 2023-01-04 --to 2026-12-21 > coverage.json
+guess-omie-price dataset --from 2023-01-04 --to 2026-12-21 \
+    --policy reconstructed --market-features --energy-features \
+    --calendar-features --summary-only > dataset-summary.json
+guess-omie-price dataset --from 2023-01-04 --to 2026-12-21 \
+    --policy strict --market-features --energy-features \
+    --calendar-features --summary-only > dataset-strict-summary.json
+```
+
+Conservar informes y snapshot fuera del repositorio (o en `data/`, ignorado). Para comparar políticas con las mismas capturas, usar explícitamente el mismo `--snapshot-at` en ambos comandos de dataset. Comprobar ausencias obligatorias, intervalos inesperados, consistencia renovable, elegibilidad ESIOS en D−1 y distribución de datos ausentes; distinguir los huecos de adquisición de los de disponibilidad temporal y del calentamiento de ventanas. No exigir cobertura del 100 % a los precios opcionales de gas ni interpretar un dataset estricto incompleto como fallo de descarga. Guardar evidencia detallada de muestras representativas con `--include-evidence`.
+
+Antes de la primera ejecución que migre SQLite a esquema 3, detener las descargas y realizar una copia de seguridad. Repetir `fetch omie` sobre los rangos antiguos para identificar las revisiones anunciadas; las capturas ya reconciliadas se omiten salvo `--refresh`.
 
 ## Antes de fusionar
 

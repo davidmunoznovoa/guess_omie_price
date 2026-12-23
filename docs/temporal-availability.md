@@ -31,7 +31,7 @@ available_at = published_at or retrieved_at
 | OMIE | Ficheros MARGINALPDBC con revisión numérica y fecha «Modificado» del catálogo, cuando se han reconciliado | Publicación de la versión exacta, revisiones posteriores y política de precio objetivo |
 | ESIOS | Previsiones D+1 horarias; `values_updated_at` histórico observado en D−1 alrededor de 10:50 | Acreditar si el metadato identifica la versión difundida públicamente antes del corte |
 | MIBGAS | Día de entrega, sesión deducible para D+1/D+2/D+3, distinción apertura/referencia/último y captura local del Excel | Horarios efectivos de publicación por producto, revisión de versiones y disponibilidad histórica de cada campo |
-| Calendario | Reglas de calendario nacional generadas localmente | Versiones de dependencias y reglas históricas de publicación de festivos si son relevantes |
+| Calendario | Reglas de calendario nacional generadas localmente | Acreditar las reglas históricas de festivos; el dataset ya registra versiones de dependencias y huella de las reglas horarias |
 
 ### Ejemplo de predicción
 
@@ -51,7 +51,7 @@ Para una entrega el 23/12/2026 y una predicción el 22/12/2026 a las 12:35 local
 | Reconstructed backtesting | Disponibilidad reconstruida con reglas explícitas por fuente, producto y versión; resultados identificados como reconstruidos |
 | Live forecasting | Capturas y predicción registradas antes del corte, evaluación después del resultado |
 
-En la reconstrucción debe conservarse el origen de la evidencia, la regla aplicada y su grado de certeza. No se sustituirá la política estricta silenciosamente. Los resultados de distintas modalidades deben presentarse por separado. Las reglas iniciales se implementan en `guess_omie_price.dataset.availability` (`POLICY_VERSION = '2'`). Se devuelven el instante efectivo, el identificador de regla y un indicador de reconstrucción; las decisiones no modifican las observaciones originales. La selección de versiones se implementa en el apartado siguiente; su incorporación al dataset diario y el backtesting siguen pendientes.
+En la reconstrucción debe conservarse el origen de la evidencia, la regla aplicada y su grado de certeza. No se sustituirá la política estricta silenciosamente. Los resultados de distintas modalidades deben presentarse por separado. Las reglas iniciales se implementan en `guess_omie_price.dataset.availability` (`POLICY_VERSION = '2'`). Se devuelven el instante efectivo, el identificador de regla y un indicador de reconstrucción; las decisiones no modifican las observaciones originales. La selección de versiones y su incorporación al [dataset diario](dataset.md) están implementadas; el motor de backtesting sigue pendiente.
 
 ## Reglas de reconstrucción (v2)
 
@@ -71,14 +71,13 @@ Fuentes de los horarios habituales: [OMIE, mercado de electricidad](https://www.
 
 La fecha «Modificado» no acredita publicación ni su zona horaria está confirmada. Para OMIE identificado se usa el día civil del catálogo y la medianoche siguiente en Europe/Madrid como hipótesis prudente (no el instante exacto); puede excluir revisiones que ya estaban disponibles durante esa jornada. Se descartan reconstrucciones sin fecha compatible o cuyo instante efectivo exceda la captura. La hipótesis de que el catálogo representa las versiones efectivamente disponibles sigue pendiente de verificación. Una captura antigua no identificada no puede sustituir retrospectivamente una revisión identificada tardía; su evidencia estricta sí se conserva.
 
-La política comprueba elegibilidad temporal de una observación, no su idoneidad como variable: el precio OMIE del día objetivo nunca se incorporará como entrada, incluso si se conociera antes del corte. El constructor de datasets deberá fijar las versiones, controlar los huecos y preservar las decisiones por variable. Para evaluar el día anterior como referencia basta con disponer del precio del día D−1 antes del corte.
+La política comprueba elegibilidad temporal de una observación, no su idoneidad como variable: el precio OMIE del día objetivo nunca se incorporará como entrada, incluso si se conociera antes del corte. El constructor de datasets fija las versiones, controla los huecos y preserva las decisiones por variable. Para evaluar el día anterior como referencia basta con disponer del precio del día D−1 antes del corte.
 
 ## Selección de versiones para variables predictivas
 
 `SQLiteStore.versions` recupera **todas** las versiones de una serie y unidad
 cuyos intervalos completos estén dentro del rango de entrega solicitado y
-cuya captura no sea posterior al `snapshot_at`. No altera `as_of` ni el esquema
-de almacenamiento. Se evalúa cada candidata antes de reducirlas a una sola
+cuya captura no sea posterior al `snapshot_at`. La consulta no reduce versiones ni modifica el esquema de almacenamiento. Se evalúa cada candidata antes de reducirlas a una sola
 versión por intervalo UTC, ya que el último valor adquirido puede no ser
 elegible en el corte histórico.
 
@@ -106,14 +105,19 @@ también puede incluir revisiones posteriores al corte.
 
 Por seguridad, se rechazan rangos de precios OMIE ES/PT que alcancen el día
 objetivo o posteriores, incluso si alguna versión fuese estrictamente elegible.
-Las etiquetas se seleccionarán por separado. El constructor diario deberá
-comprobar la cobertura esperada y la idoneidad de cada serie, fijar un único
-snapshot para el experimento y preservar las decisiones de selección.
+El constructor diario selecciona las etiquetas por separado, comprueba la
+cobertura esperada, fija un único snapshot para la construcción y preserva
+las decisiones de selección. Las variables derivadas utilizan el mismo corte
+de cada fila, no las etiquetas retrospectivas.
 El snapshot limita las capturas elegibles, pero no sustituye una transacción
 de lectura global: construir el dataset definitivo sin importaciones concurrentes.
 
-## Requisitos para la siguiente PR
+## Requisitos pendientes para el backtesting (etapas 2.6 y 2.7)
 
-Separar variables de entrada y etiquetas; alinear intervalos reales y unidades sin introducir información futura; identificar huecos y excluir o tratar de forma explícita los días incompletos. Definir cortes temporales de entrenamiento, validación y prueba; ajustar transformaciones únicamente con datos disponibles para el entrenamiento. Registrar configuración, versiones de datos y dependencias, métricas y decisiones de imputación. No utilizar validación aleatoria que mezcle información futura con el entrenamiento.
+La etiqueta retrospectiva se selecciona por revisión numérica OMIE mayor conocida en el snapshot, y no está limitada por el corte de predicción de su propia fila. Debe seleccionarse de nuevo la versión de cada etiqueta de entrenamiento que fuera elegible al corte de entrenamiento de la partición; una etiqueta retrospectiva completa no garantiza esa disponibilidad. El resultado retrospectivo congelado puede utilizarse para evaluar predicciones fuera de muestra.
+
+El calendario determinista se calcula en ambas políticas, pero la disponibilidad histórica de las reglas de festivos no está acreditada; consultar `calendar_metadata`. La cobertura de adquisición tampoco certifica elegibilidad temporal.
+
+Definir cortes temporales de entrenamiento, validación y prueba; ajustar transformaciones únicamente con datos disponibles para el entrenamiento. Registrar configuración, versiones de datos y dependencias, métricas y decisiones de imputación. No utilizar validación aleatoria que mezcle información futura con el entrenamiento.
 
 La evaluación principal propuesta es el error absoluto medio en EUR/MWh, acompañado por RMSE, sesgo y comparación con baselines. Evitar MAPE como métrica principal por precios cero o negativos. GiscePool servirá como comparación prospectiva con participantes humanos si se dispone de sus apuestas y reglas.

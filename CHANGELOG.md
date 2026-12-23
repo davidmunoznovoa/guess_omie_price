@@ -2,7 +2,33 @@
 
 Los cambios relevantes se documentan siguiendo las categorías de [Keep a Changelog](https://keepachangelog.com/). La versión del paquete sigue el formato de versiones de desarrollo de Python (PEP 440).
 
-## [Unreleased] — 2.0.0.dev1
+## [Unreleased] — objetivo 2.0.0.dev2
+
+Segunda fase en desarrollo. Dataset histórico e ingeniería de variables implementados; backtesting, métricas y validación global pendientes. El paquete conserva la versión `2.0.0.dev1` hasta el cierre de la fase.
+
+### Added
+
+- Políticas temporales `strict` y `reconstructed` (versión 2), corte configurable D−1 y congelación de capturas mediante snapshot.
+- `SQLiteStore.versions` y selección de versiones elegibles por intervalo, con evidencia y prioridad de disponibilidad estricta.
+- Comando `coverage` para auditar 21 series, huecos, intervalos inesperados y coherencia de las previsiones renovables.
+- Descubrimiento de revisiones OMIE mediante catálogo, reconciliación de históricos y conservación del nombre, revisión y fecha «Modificado» de los ficheros.
+- Comando `dataset`: filas diarias, 21 entradas base, etiqueta retrospectiva separada, calidad y evidencia opcional.
+- Ingeniería opcional de 84 variables: 32 de mercado eléctrico, 20 de previsiones eléctricas, 13 de gas y 19 de calendario y estacionalidad; 105 entradas con todos los grupos activos.
+- Metadatos de dependencias, unidades, calendario y reglas horarias para reproducibilidad del dataset (formato 5).
+- Documentación de cobertura, selección temporal y construcción del dataset; ampliación de la suite unitaria a 119 ejemplos validados localmente en Python 3.13.
+
+### Changed
+
+- Migración aditiva de SQLite al esquema 3; las capturas antiguas mantienen los metadatos de revisión desconocidos.
+- OMIE consulta una vez el catálogo por ejecución y descarga las revisiones pendientes, con escritura atómica por jornada. `as_of` prioriza la revisión numérica mayor entre las versiones disponibles.
+- Las etiquetas OMIE se seleccionan por revisión conocida en el snapshot, de forma independiente de las entradas; la elegibilidad de etiquetas de entrenamiento por corte queda pendiente del backtesting.
+
+### Fixed
+
+- Adquisición de jornadas cuyo fichero `.1` ya no aparece en OMIE, como el 28/05/2023; logs HTTP con código de estado cuando está disponible.
+- Selección histórica de versiones sin sustituir una revisión identificada tardía por una captura no identificada reconstruida. No se confunde la fecha «Modificado» con publicación acreditada.
+
+## [2.0.0.dev1]
 
 Primera fase de la reescritura v2. Infraestructura de datos; aún no hay motores de predicción ni backtesting.
 
