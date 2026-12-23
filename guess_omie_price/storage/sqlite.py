@@ -104,13 +104,38 @@ class SQLiteStore:
                     WHERE {where}
                 ) WHERE rank=1 ORDER BY delivery_start, delivery_end, unit
             """, params).fetchall()
-        return [Observation(source=r["source"], indicator=r["indicator"], zone=r["zone"],
-                            unit=r["unit"], delivery_start=datetime.fromisoformat(r["delivery_start"]),
-                            delivery_end=datetime.fromisoformat(r["delivery_end"]), value=r["value"],
-                            retrieved_at=datetime.fromisoformat(r["retrieved_at"]),
-                            published_at=datetime.fromisoformat(r["published_at"]) if r["published_at"] else None,
-                            source_updated_at=datetime.fromisoformat(r["source_updated_at"]) if r["source_updated_at"] else None)
-                for r in rows]
+        return [self._observation(row) for row in rows]
+
+    def versions(self, source, indicator, zone, unit, *,
+                 delivery_from: datetime, delivery_to: datetime,
+                 snapshot_at: datetime) -> list[Observation]:
+        """All versions fully inside a delivery window and captured by snapshot.
+
+        No availability cutoff or ranking is applied: callers can assess
+        reconstructed availability without losing earlier eligible versions.
+        """
+        start, end = stamp(delivery_from), stamp(delivery_to)
+        snapshot = stamp(snapshot_at)
+        if start >= end:
+            raise ValueError("Delivery window must be positive")
+        with self.connect() as db:
+            rows = db.execute("""
+                SELECT * FROM observations
+                WHERE source=? AND indicator=? AND zone=? AND unit=?
+                  AND delivery_start>=? AND delivery_end<=?
+                  AND retrieved_at<=?
+                ORDER BY delivery_start, delivery_end, available_at
+            """, (source, indicator, zone, unit, start, end, snapshot)).fetchall()
+        return [self._observation(row) for row in rows]
+
+    @staticmethod
+    def _observation(r):
+        return Observation(source=r["source"], indicator=r["indicator"], zone=r["zone"],
+                           unit=r["unit"], delivery_start=datetime.fromisoformat(r["delivery_start"]),
+                           delivery_end=datetime.fromisoformat(r["delivery_end"]), value=r["value"],
+                           retrieved_at=datetime.fromisoformat(r["retrieved_at"]),
+                           published_at=datetime.fromisoformat(r["published_at"]) if r["published_at"] else None,
+                           source_updated_at=datetime.fromisoformat(r["source_updated_at"]) if r["source_updated_at"] else None)
 
     def status(self):
         with self.connect() as db:

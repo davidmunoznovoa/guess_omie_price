@@ -49,7 +49,7 @@ Para una entrega el 23/12/2026 y una predicción el 22/12/2026 a las 12:35 local
 | Reconstructed backtesting | Disponibilidad reconstruida con reglas explícitas por fuente, producto y versión; resultados identificados como reconstruidos |
 | Live forecasting | Capturas y predicción registradas antes del corte, evaluación después del resultado |
 
-En la reconstrucción debe conservarse el origen de la evidencia, la regla aplicada y su grado de certeza. No se sustituirá la política estricta silenciosamente. Los resultados de distintas modalidades deben presentarse por separado. Las reglas iniciales se implementan en `guess_omie_price.dataset.availability` (`POLICY_VERSION = '1'`). Se devuelven el instante efectivo, el identificador de regla y un indicador de reconstrucción; no se modifican las observaciones ni el esquema SQLite. La selección de versiones para el dataset, el almacenamiento de la evidencia y el backtesting siguen pendientes.
+En la reconstrucción debe conservarse el origen de la evidencia, la regla aplicada y su grado de certeza. No se sustituirá la política estricta silenciosamente. Los resultados de distintas modalidades deben presentarse por separado. Las reglas iniciales se implementan en `guess_omie_price.dataset.availability` (`POLICY_VERSION = '1'`). Se devuelven el instante efectivo, el identificador de regla y un indicador de reconstrucción; no se modifican las observaciones ni el esquema SQLite. La selección de versiones se implementa en el apartado siguiente; su incorporación al dataset diario y el backtesting siguen pendientes.
 
 ## Reglas iniciales de reconstrucción (v1)
 
@@ -67,6 +67,43 @@ El corte operativo propuesto es D−1 a las **12:35 Europe/Madrid**, configurabl
 Fuentes de los horarios habituales: [OMIE, mercado de electricidad](https://www.omie.es/es/mercado-de-electricidad), [ESIOS, previsiones del operador del sistema](https://www.esios.ree.es/es/previsiones-os), [MIBGAS, preguntas frecuentes](https://www.mibgas.es/es/cccontent/faqs). Los horarios de las reglas son márgenes de trabajo, no marcas de publicación acreditadas. La hipótesis de que las versiones históricas conservadas representan los valores disponibles en esos instantes requiere validación; una revisión posterior no identificada puede sesgar la evaluación reconstruida. ESIOS sin metadato compatible se excluye; los índices agregados y los desbalances de gas solo se admiten con evidencia estricta. Nunca se sustituye una publicación explícita posterior al corte por una regla teórica.
 
 La política comprueba elegibilidad temporal de una observación, no su idoneidad como variable: el precio OMIE del día objetivo nunca se incorporará como entrada, incluso si se conociera antes del corte. El constructor de datasets deberá fijar las versiones, controlar los huecos y preservar las decisiones por variable. Para evaluar el día anterior como referencia basta con disponer del precio del día D−1 antes del corte.
+
+## Selección de versiones para variables predictivas
+
+`SQLiteStore.versions` recupera **todas** las versiones de una serie y unidad
+cuyos intervalos completos estén dentro del rango de entrega solicitado y
+cuya captura no sea posterior al `snapshot_at`. No altera `as_of` ni el esquema
+de almacenamiento. Se evalúa cada candidata antes de reducirlas a una sola
+versión por intervalo UTC, ya que el último valor adquirido puede no ser
+elegible en el corte histórico.
+
+`select_feature_versions` (módulo `dataset.selection`) recibe el día D que se
+quiere predecir, el rango de entrega, un snapshot obligatorio y la política
+(`strict` por defecto). Calcula el corte D−1 a las 12:35 locales, configurable
+como en la política inicial. Las decisiones son deterministas:
+
+1. Una versión con evidencia estricta tiene prioridad sobre una reconstruida.
+2. Entre versiones con la misma clase de evidencia se prefiere la de
+   disponibilidad efectiva más reciente, siempre anterior o igual al corte.
+3. En caso de empate de disponibilidad reconstruida de ESIOS, se prefiere
+   el metadato `source_updated_at` más reciente entre las candidatas válidas.
+   Si persiste el empate, o la regla no aporta información de revisión,
+   se toma la captura más antigua: una recaptura posterior no demuestra
+   mayor disponibilidad histórica.
+
+Cada resultado conserva la observación original y su decisión de
+disponibilidad, sin modificar los metadatos de origen. Se devuelven únicamente
+intervalos elegibles, ordenados por entrega; no se imputan huecos. La
+reconstrucción sigue siendo una hipótesis: la captura más antigua conservada
+también puede incluir revisiones posteriores al corte.
+
+Por seguridad, se rechazan rangos de precios OMIE ES/PT que alcancen el día
+objetivo o posteriores, incluso si alguna versión fuese estrictamente elegible.
+Las etiquetas se seleccionarán por separado. El constructor diario deberá
+comprobar la cobertura esperada y la idoneidad de cada serie, fijar un único
+snapshot para el experimento y preservar las decisiones de selección.
+El snapshot limita las capturas elegibles, pero no sustituye una transacción
+de lectura global: construir el dataset definitivo sin importaciones concurrentes.
 
 ## Requisitos para la siguiente PR
 
