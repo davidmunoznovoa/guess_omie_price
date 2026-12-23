@@ -80,7 +80,7 @@ en tiempo real. Antes de ajustar cada modelo, el motor aplica este protocolo:
 
 El plan no certifica por sí mismo la disponibilidad estricta o reconstruida,
 ni la reproducibilidad completa: deberán registrarse snapshot, política,
-catálogo de variables, código y configuración del experimento en etapas
+catálogo de variables, código y configuración del experimento en
 el registro de experimentos. Los resultados estrictos y reconstruidos no se mezclarán.
 
 ### Ejemplo de planificación del corpus 2023–2026
@@ -443,3 +443,37 @@ No se compararon copias idénticas de SQLite: la adquisición seguía en curso.
 Las pruebas de equivalencia controladas son independientes de esas medidas.
 El [protocolo de validación](validation.md) incluye comandos y criterios de
 cierre; los modelos propios y la evaluación predictiva quedan para la fase 3.
+
+### Resultados definitivos sobre el corpus completo
+
+La validación integral del 23/12/2026 utiliza el plan expansivo de
+26 folds, con 365 días iniciales y 714 jornadas nominales de validación.
+Las dos sondas constantes utilizan las especificaciones `all_features`
+y `lag1_only`, respectivamente.
+
+| Indicador | `all_features` | `lag1_only` |
+| --- | ---: | ---: |
+| Entrenamiento efectivo del primer fold | 359/365 | 361/365 |
+| Entrenamiento efectivo del último fold | 1.024/1.065 | 1.026/1.065 |
+| Jornadas predichas | 677 | 677 |
+| Jornadas evaluadas | 677 | 677 |
+| Predicciones no evaluables | 0 | 0 |
+| Exclusiones por entradas ausentes | 37 | 37 |
+| Cobertura de evaluación | 94,82 % | 94,82 % |
+
+Las cifras corresponden a la política reconstruida. Las 677 jornadas
+evaluadas son comunes a ambos experimentos. Todas las predicciones y
+etiquetas evaluadas utilizan evidencia reconstruida.
+
+Bajo la política estricta se registran los mismos 26 folds por
+experimento, sin predicciones ni evaluaciones. Las 714 jornadas se
+excluyen por `insufficient_training_samples`; las métricas de error y
+la mejora relativa de MAE son `null`.
+
+Ambas ejecuciones completan satisfactoriamente la reconstrucción del
+dataset, la repetición con identidad de experimento estable y las
+consultas offline al registro y CLI.
+
+Las sondas constantes no constituyen baselines predictivos. El bloque
+reservado de 2026 permanece sin ejecutar. Véase [validación](validation.md)
+para las métricas de diagnóstico, procedencia y rendimiento.

@@ -1,10 +1,11 @@
 # Protocolo y resultados de validación de la fase 2
 
-Este documento reúne la evidencia de desarrollo de la PR #4. Los resultados
-parciales son mediciones de copias concretas, no recuentos definitivos ni
-resultados predictivos. Los informes JSON y las bases locales se conservan
-fuera del código versionado. La fecha de referencia de las mediciones aquí
-recogidas es el 23/12/2026.
+Este documento reúne la evidencia de desarrollo y cierre técnico de la
+PR #4. Se conservan los resultados parciales como antecedentes, separados
+de las auditorías definitivas. Ninguno de los diagnósticos constituye
+una evaluación de capacidad predictiva. Los informes JSON y las bases
+locales se conservan fuera del código versionado. La fecha de referencia
+de las mediciones es el 23/12/2026.
 
 ## Corpus y plan experimental
 
@@ -80,8 +81,15 @@ Esperar `ok`, esquema 3, 272.886 observaciones obligatorias válidas,
 `required_missing=0`, `unexpected=0`, `required_complete=true`, 34.752
 comparaciones renovables y `not_compared=0`. Investigar cualquier discrepancia
 sobre 0,11 MWh sin modificar datos originales. Las 993 ausencias gasistas
-registradas no son un bloqueo por sí solas. El informe definitivo todavía
-no está disponible; los recuentos teóricos están en [cobertura](coverage.md).
+registradas no son un bloqueo por sí solas.
+
+La auditoría definitiva confirma todos estos criterios: 1.448 jornadas,
+cero huecos obligatorios, 993 opcionales, cero intervalos inesperados,
+`required_complete=true` y 34.752 comparaciones renovables sin
+discrepancias ni intervalos pendientes de comparación.
+
+La base congelada utiliza el esquema 3 y supera la comprobación de
+integridad de las auditorías integrales. Véase [cobertura](coverage.md).
 
 ## 2.8.2 — Auditoría de disponibilidad temporal
 
@@ -141,6 +149,35 @@ completas: API/LPI lag1, subasta D+1, referencia y último D+1 lag1.
 La cobertura reconstruida de las subastas D+2/D+3 es 78,94 % y 58,79 %.
 No se acredita disponibilidad estricta de ninguna de las capturas gasistas.
 
+### Resultados definitivos
+
+La auditoría global confirma 1.448 jornadas almacenadas por cada
+indicador ESIOS, con 34.752 intervalos por serie y metadatos de
+actualización completos. No existe evidencia de publicación acreditada.
+
+De las 1.448 jornadas, 1.444 presentan actualización no posterior al
+corte y cuatro posterior. En 1.442 jornadas la actualización se
+concentra a las 10:50 o 10:51 de D−1.
+
+| Causa de exclusión | Jornadas |
+| --- | ---: |
+| OMIE ES/PT lag1 | 52 |
+| ESIOS (cuatro indicadores coincidentes) | 4 |
+| Coincidencia OMIE y ESIOS | 1 |
+| Unión de fechas bloqueadas | 55 |
+
+La distribución anual de las 55 exclusiones es 6, 9, 28 y 12 jornadas
+para 2023, 2024, 2025 y 2026, respectivamente.
+
+| Corte de ajuste | Etiquetas almacenadas | Elegibles reconstruidas | Elegibles estrictas |
+| --- | ---: | ---: | ---: |
+| Primer fold de validación | 365 | 365 | 0 |
+| Ajuste final | 1.079 | 1.079 | 0 |
+
+Las etiquetas elegibles reconstruidas utilizan las reglas explícitas
+de disponibilidad. No se acredita publicación histórica ni se cambian
+las políticas a partir de estos resultados.
+
 ## 2.8.3 — Validación integral y rendimiento
 
 La herramienta ejecuta dos sondas constantes (0 y 1 EUR/MWh), con 105
@@ -161,7 +198,7 @@ python tools/audit/integral.py --from 2023-01-18 --to 2026-12-21 \
     --test-from 2026-01-01 --train-days 365 --validation-days 28 --rebuild \
     > data/audit/integral-full-reconstructed.json
 python tools/audit/integral.py --from 2023-01-18 --to 2026-12-21 \
-    --test-from 2026-01-01 --train-days 365 --validation-days 28 --policy strict \
+    --test-from 2026-01-01 --train-days 365 --validation-days 28 --policy strict --rebuild \
     > data/audit/integral-full-strict.json
 ```
 
@@ -230,6 +267,154 @@ pstats.Stats('data/audit/integral-pilot.prof').strip_dirs().sort_stats('cumulati
 PY
 ```
 
+### Validación integral definitiva (18/01/2023–21/12/2026)
+
+Ambas ejecuciones utilizan el corpus congelado completo, sin
+`--pilot-test` y con `--rebuild`.
+
+| Indicador | Reconstruido | Estricto |
+| --- | ---: | ---: |
+| Filas candidatas | 1.434 | 1.434 |
+| Variables candidatas | 105 | 105 |
+| Etiquetas retrospectivas completas | 1.434 | 1.434 |
+| Filas completas | 1.379 | 0 |
+| Filas incompletas | 55 | 1.434 |
+| Cobertura de filas completas | 96,16 % | 0 % |
+| Folds de validación por experimento | 26 | 26 |
+| Jornadas nominales de validación | 714 | 714 |
+| Jornadas evaluadas por cada sonda | 677 | 0 |
+| Jornadas excluidas por cada sonda | 37 | 714 |
+| Predicciones no evaluables | 0 | 0 |
+| Cobertura de evaluación | 94,82 % | 0 % |
+| `status` | `ok` | `ok` |
+| `dataset_rebuilt` | `true` | `true` |
+| `same_experiment_id` | `true` | `true` |
+| `offline_registry_and_cli` | `true` | `true` |
+| Ejecución efectiva de modelos | Sí | No |
+
+En reconstruido, las 37 exclusiones de validación corresponden a
+`missing_features`. En estricto, las 714 exclusiones corresponden a
+`insufficient_training_samples`.
+
+La cobertura completa del dataset se distribuye en 359/365 jornadas
+de entrenamiento inicial, 677/714 de validación y 343/355 del bloque
+reservado. Este último recuento describe exclusivamente cobertura:
+no se ejecuta ni evalúa ningún modelo sobre el bloque de 2026.
+
+#### Entrenamiento efectivo
+
+| Indicador | `all_features` | `lag1_only` |
+| --- | ---: | ---: |
+| Primer fold: muestras utilizadas | 359/365 | 361/365 |
+| Último fold: muestras utilizadas | 1.024/1.065 | 1.026/1.065 |
+| Primer fold: evaluaciones | 27/28 | 27/28 |
+| Último fold: evaluaciones | 12/14 | 12/14 |
+
+La diferencia de muestras de entrenamiento refleja los requisitos
+particulares de cada especificación de entradas.
+
+#### Métricas de diagnóstico
+
+Las sondas constantes predicen 0 y 1 EUR/MWh, respectivamente.
+Los errores siguientes comprueban la infraestructura de evaluación;
+no constituyen resultados de modelos predictivos ni baselines.
+
+| Métrica (EUR/MWh) | `all_features` | `lag1_only` |
+| --- | ---: | ---: |
+| MAE | 63,980507 | 62,989131 |
+| RMSE | 74,043826 | 73,181467 |
+| Bias | -63,980507 | -62,980507 |
+| Mediana del error absoluto | 63,703750 | 62,703750 |
+| Percentil 90 | 111,962500 | 110,962500 |
+| Percentil 95 | 132,361000 | 131,361000 |
+| Error absoluto máximo | 146,672917 | 145,672917 |
+
+La comparación pareada utiliza 677 fechas comunes; ninguna fecha
+es evaluada exclusivamente por una de las sondas. Hay 37 fechas
+no evaluadas por ninguna. El candidato registra 676 victorias,
+una derrota y cero empates, con un delta MAE de -0,991375 EUR/MWh
+y `mae_skill` de 0,015494958.
+
+Todas las predicciones y etiquetas puntuadas utilizan evidencia
+reconstruida. La base temporal de las etiquetas de validación es
+`final_fit_cutoff`.
+
+En estricto no existen fechas evaluables comunes: MAE, RMSE, bias,
+cuantiles, deltas, skill y proporción de victorias son `null`.
+Los recuentos de victorias, derrotas y empates son cero.
+
+#### Rendimiento del rango completo
+
+| Etapa | Reconstruido (s) | Estricto (s) |
+| --- | ---: | ---: |
+| Backup SQLite e integridad | 0,557 | 0,588 |
+| SHA-256 del backup | 0,099 | 0,110 |
+| Construcción del dataset | 86,794 | 73,746 |
+| Cobertura del dataset | 0,187 | 0,108 |
+| Validación, 105 entradas | 62,259 | 2,170 |
+| Validación, una entrada | 22,896 | 0,437 |
+| Reconstrucción del dataset | 92,626 | 93,350 |
+| Repetición, 105 entradas | 56,562 | 7,297 |
+| Comprobaciones offline | 1,900 | 3,108 |
+| **Suma de etapas** | **323,880** | **180,914** |
+
+El máximo RSS acumulado del proceso es 514,07 MiB en reconstruido
+y 187,76 MiB en estricto. La ejecución estricta no ajusta modelos,
+por lo que los tiempos de ambas políticas no representan cargas
+de trabajo equivalentes.
+
+No se dispone de una medición anterior a la optimización sobre
+este mismo corpus completo; no se calcula una aceleración global
+a partir de las ejecuciones parciales.
+
+### Procedencia y conservación de evidencias
+
+| Metadato | Valor |
+| --- | --- |
+| Revisión Git auditada | `faac4a7f12996b4efd72ef7c05db69d51f88be37` |
+| Árbol de trabajo auditado modificado | No |
+| Versión de auditoría integral | 1 |
+| SHA-256 del script integral | `5702c7129fb70a49be5a0fc947939f499ed88d8b663f06b445b0ee0b45d2f99d` |
+| SHA-256 del corpus | `dd645a55d4546337c1d2d9cd9c9c8354dd5e476c17cb6b525b3c2666d5f67ee4` |
+| Snapshot reconstruido (UTC) | `2026-12-23T14:23:30.451000+00:00` |
+| Snapshot estricto (UTC) | `2026-12-23T14:28:59.573001+00:00` |
+| `holidays` | 0.111 |
+| `tzdata` | 2026.6 |
+| SHA-256 de las reglas Europe/Madrid | `9a42d7d37ad6dedd2d9b328120f7bf9e852f6850c4af00baff964f659b161cea` |
+
+La copia persistente `data/audit/corpus-final.sqlite3` tiene el mismo
+SHA-256 que los backups temporales de ambas auditorías integrales.
+Aunque estos backups temporales se eliminan al terminar, se conserva
+localmente un fichero binariamente idéntico.
+
+Se conservan fuera de Git la base congelada, `status-final.json`,
+`coverage-final.json`, `temporal-final.json`, los dos informes
+integrales definitivos y sus cuatro artefactos experimentales:
+
+| Política | Experimento | ID |
+| --- | --- | --- |
+| Reconstruida | `all_features` | `0834181abbeb9997ff77967b7fac65e36104498c9548130d7fbbe94917d70dae` |
+| Reconstruida | `lag1_only` | `a61073c55701cc09e669e8c7521107b10322341bae470b38cd2d53f10b82d70f` |
+| Estricta | `all_features` | `76650b4576d228c559e26118a500508b93ab26fc9d459c9c65712045cf0338b9` |
+| Estricta | `lag1_only` | `b1eb8d094e2e1cafee393decea1b1cb27ae88a7084ebbfaf4eabf4bd8eb4905b` |
+
+El manifiesto local `SHA256SUMS` permite verificar la integridad de
+los artefactos conservados:
+
+```bash
+(cd data/audit && sha256sum -c SHA256SUMS)
+```
+
+Se guardan también `python-version.txt`, `python-environment.txt`
+y `code-revision.txt`. El inventario de paquetes no constituye
+por sí solo un lockfile ni garantiza reproducibilidad en otros
+sistemas.
+
+La identidad estable se verifica dentro de cada ejecución, sobre
+la misma copia, snapshot, configuración y entorno. Los snapshots
+de ambas políticas son distintos. Una nueva ejecución con otro
+snapshot, revisión de código o entorno puede producir otro ID.
+
 ## 2.8.4–2.8.5 — Criterios de cierre
 
 - [x] Implementación y pruebas unitarias (178 ejemplos locales).
@@ -237,14 +422,18 @@ PY
 - [x] Piloto integral reconstruido y ejecución estricta sin errores.
 - [x] Profiling, optimización de huellas y repetición del piloto.
 - [x] Documentación y herramientas de diagnóstico consolidadas.
-- [ ] Completar adquisición, reconciliación y auditoría global de SQLite.
-- [ ] Repetir auditoría temporal y validación integral optimizada sobre la
-  captura completa; registrar métricas de cobertura, rendimiento y causas
-  de exclusión. Comprobar `status`, repetición y cobertura de validación;
-  en estricto pueden no existir muestras. No ejecutar la prueba de 2026.
-- [ ] Incorporar los resultados definitivos a este documento y a la PR.
-- [ ] Actualizar versión a `2.0.0.dev2`, changelog, README y comprobaciones
-  de versión; ejecutar tests y CI. Fusionar y etiquetar sin release pública.
+- [x] Completar adquisición, reconciliación y auditoría global de SQLite.
+- [x] Repetir auditoría temporal y validación integral optimizada sobre la
+  captura completa; registrar cobertura, rendimiento y exclusiones.
+- [x] Comprobar `status`, repetición, cobertura y consultas offline.
+- [x] Validar el control negativo bajo la política estricta.
+- [x] Preservar el bloque de prueba de 2026 sin ejecutar modelos.
+- [x] Conservar el corpus auditado y los artefactos con SHA-256.
+- [x] Incorporar los resultados definitivos a este documento.
+- [x] Actualizar versión a `2.0.0.dev2`, changelog y README.
+
+El cierre de publicación requiere la batería final de tests, la
+actualización de la PR, CI satisfactoria, merge y tag sin release pública.
 
 No se exige que todas las características candidatas tengan cobertura total;
 las ausencias opcionales y las exclusiones temporales deben estar justificadas.

@@ -52,11 +52,11 @@ auditoría global; las nuevas capturas y revisiones pueden modificar los
 informes posteriores. No certifican elegibilidad histórica ni ausencia de
 huecos en todo el corpus.
 
-Repetir el informe sobre todo el rango al finalizar adquisición y
-reconciliación de OMIE; guardar los resultados junto al resumen del dataset
-estricto y reconstruido (véase [desarrollo](development.md)).
+Tras completar la adquisición y reconciliación de OMIE se repitió el
+informe sobre todo el rango. Los resultados definitivos se conservan
+junto a los informes temporales e integrales de ambas políticas.
 
-## Recuentos esperados para el cierre
+## Recuentos del corpus definitivo
 
 | Año | Jornadas | OMIE por zona | ESIOS por indicador | MIBGAS por indicador |
 | --- | ---: | ---: | ---: | ---: |
@@ -68,9 +68,30 @@ estricto y reconstruido (véase [desarrollo](development.md)).
 
 En conjunto, 133.878 intervalos OMIE, 139.008 ESIOS y un máximo teórico de
 21.720 observaciones MIBGAS (272.886 obligatorias y 294.606 en total).
-Con las capturas MIBGAS actuales se esperan 293.613 observaciones únicas
-válidas si se completan todas las obligatorias. Son recuentos esperados,
-no una certificación de adquisición. La primera auditoría global parcial
+La auditoría definitiva confirma la cobertura completa de las 272.886
+observaciones obligatorias. Las 20.727 observaciones MIBGAS completan
+un total de 293.613 observaciones únicas válidas. La primera auditoría global parcial
 registró 249.664 huecos obligatorios, 993 opcionales, cero inesperados y
 3.430 comparaciones renovables sin discrepancias. La adquisición se reanudó.
 Los criterios y comandos definitivos están en [validación](validation.md).
+
+## Resultados definitivos (23/12/2026)
+
+| Indicador | Resultado |
+| --- | ---: |
+| Jornadas adquiridas | 1.448 |
+| Observaciones obligatorias ausentes | 0 |
+| Observaciones opcionales ausentes | 993 |
+| Intervalos inesperados | 0 |
+| Comparaciones renovables | 34.752 |
+| Intervalos renovables no comparados | 0 |
+| Discrepancias sobre 0,11 MWh | 0 |
+| `required_complete` | `true` |
+
+La auditoría global de adquisición queda superada. Las ausencias de
+MIBGAS permanecen como datos opcionales, sin imputación ni inferencia
+automática sobre la existencia de negociación.
+
+Estos resultados no acreditan disponibilidad temporal de las versiones
+almacenadas. Véanse [disponibilidad temporal](temporal-availability.md)
+y [validación](validation.md).

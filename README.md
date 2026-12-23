@@ -3,11 +3,11 @@
 [![Python 3.13](https://img.shields.io/badge/Python-3.13-blue)](https://www.python.org/)
 [![CI](https://github.com/davidmunoznovoa/guess_omie_price/actions/workflows/python3.13-app.yml/badge.svg?branch=master)](https://github.com/davidmunoznovoa/guess_omie_price/actions/workflows/python3.13-app.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.0.0.dev1-orange)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.0.0.dev2-orange)](CHANGELOG.md)
 
 Motor experimental de predicción del precio del mercado diario ibérico de electricidad. El primer objetivo es estimar el precio medio diario español del día siguiente antes de las 12:40 (hora peninsular) y comparar su rendimiento con referencias estadísticas y las apuestas de GiscePool.
 
-**Estado de desarrollo (fase 2, objetivo `2.0.0.dev2`):** infraestructura de datos, dataset diario de hasta 105 variables, backtesting cronológico, registro reproducible de experimentos y métricas implementados. La validación piloto sobre datos reales y la optimización de huellas han sido superadas (178 ejemplos unitarios en Python 3.13). Queda pendiente cerrar la auditoría del corpus completo y el versionado de la fase. Todavía no se incluyen modelos predictivos propios; el motor recibe modelos mediante la API Python. La versión instalada sigue siendo `2.0.0.dev1` hasta el cierre.
+**Estado de desarrollo (fase 2, `2.0.0.dev2`):** infraestructura de datos, dataset diario de hasta 105 variables, disponibilidad temporal, backtesting cronológico, registro reproducible de experimentos y métricas implementados y validados. La auditoría integral sobre un corpus histórico de 1.448 jornadas ha confirmado una cobertura completa de las series obligatorias y 1.379 jornadas completas bajo la política reconstruida (96,16 % de las filas candidatas). La validación cronológica ha evaluado satisfactoriamente 677 de 714 jornadas mediante sondas de diagnóstico, manteniendo intacto el conjunto de prueba reservado de 2026. Todavía no se incluyen modelos predictivos propios; el motor recibe modelos mediante la API Python. La fase 3 introducirá los primeros baselines y modelos de días similares.
 
 ## Instalación
 

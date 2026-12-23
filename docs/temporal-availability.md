@@ -135,3 +135,48 @@ las 10:50 y 86 a las 10:51, en D−1; solo uno era posterior al corte.
 Las horas observadas respaldan el margen de reconstrucción, pero no
 acreditan la publicación de la versión exacta. La auditoría y su repetición
 se describen en [validación](validation.md).
+
+## Evidencia empírica del corpus completo
+
+La auditoría definitiva del 23/12/2026 comprende 1.448 jornadas de
+adquisición, desde el 04/01/2023 hasta el 21/12/2026.
+
+Para cada uno de los cuatro indicadores ESIOS se conservan 34.752
+intervalos y 1.448 jornadas completas. Todas las observaciones tienen
+metadato de actualización, pero ninguna acredita publicación mediante
+`published_at`.
+
+| Indicador temporal ESIOS | Jornadas por serie |
+| --- | ---: |
+| Actualización D−1 a las 10:50 | 979 |
+| Actualización D−1 a las 10:51 | 463 |
+| Actualización no posterior al corte | 1.444 |
+| Actualización posterior al corte | 4 |
+
+Las cuatro entregas bloqueadas por ESIOS son 24/02/2023, 01/12/2023,
+29/05/2026 y 30/05/2026. Las cuatro series coinciden en estas fechas.
+
+Las variables OMIE ES/PT lag1 presentan 52 jornadas bloqueadas por
+disponibilidad reconstruida, coincidentes entre ambas zonas. Una de
+ellas, 30/05/2026, coincide también con un bloqueo ESIOS. La unión
+contiene 55 fechas, no 56.
+
+| Año | Jornadas bloqueadas |
+| --- | ---: |
+| 2023 | 6 |
+| 2024 | 9 |
+| 2025 | 28 |
+| 2026 | 12 |
+| Total | 55 |
+
+La auditoría de etiquetas confirma 365 jornadas almacenadas y elegibles
+por reconstrucción al primer ajuste, y 1.079 al ajuste final. Ninguna
+resulta elegible bajo la política estricta.
+
+La evidencia observada respalda las hipótesis de reconstrucción, pero
+no acredita que las versiones exactas estuvieran publicadas en esos
+instantes. No se modifican las reglas de disponibilidad de la versión 2
+como consecuencia de esta auditoría.
+
+Véase [validación](validation.md) para los recuentos del dataset y
+los resultados experimentales definitivos.

@@ -337,3 +337,34 @@ no implican pérdida de sus etiquetas. Las variables derivadas pueden
 recuperar una revisión elegible en cortes posteriores; sus ausencias no
 se propagan necesariamente a toda la ventana. Véase [validación](validation.md)
 para cobertura, rendimiento y límites de estos resultados.
+
+### Resultados definitivos del dataset v5
+
+| Indicador | Reconstruido | Estricto |
+| --- | ---: | ---: |
+| Filas candidatas | 1.434 | 1.434 |
+| Variables candidatas | 105 | 105 |
+| Etiquetas retrospectivas completas | 1.434 | 1.434 |
+| Filas completas | 1.379 | 0 |
+| Filas incompletas | 55 | 1.434 |
+| Cobertura de filas completas | 96,16 % | 0 % |
+
+Las 55 filas incompletas reconstruidas se explican por 52 bloqueos OMIE
+lag1 y cuatro bloqueos ESIOS, con una fecha común. Ninguna fila pierde
+su etiqueta retrospectiva por estas exclusiones.
+
+Las cuatro entradas gasistas sin regla de reconstrucción
+(`mibgas_es_index_lag1`, `pvb_weighted_average_price_lag1`,
+`pvb_marginal_purchase_price_lag1` y `pvb_marginal_sales_price_lag1`)
+carecen de valores elegibles en todo el rango. No se eliminan del
+catálogo ni se imputan. Las 19 variables de calendario tienen cobertura
+completa en ambas políticas, sin acreditar disponibilidad histórica de
+las reglas de festivos.
+
+La cobertura global de una fila no garantiza su utilidad para todos
+los modelos: las variables opcionales pueden faltar y cada modelo
+declara sus propios requisitos. Tampoco garantiza disponibilidad de
+la etiqueta al corte de ajuste.
+
+Los resultados detallados se conservan en los informes integrales
+descritos en [validación](validation.md).
