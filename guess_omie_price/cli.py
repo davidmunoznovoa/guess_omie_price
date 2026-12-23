@@ -5,11 +5,13 @@ import logging
 import os
 import sqlite3
 import time
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time as local_time
 from importlib.metadata import version
 from pathlib import Path
 
+from guess_omie_price.dataset.availability import POLICIES
 from guess_omie_price.dataset.coverage import coverage_report
+from guess_omie_price.dataset.daily import build_daily_dataset
 from guess_omie_price.sources import esios, mibgas
 from guess_omie_price.sources.calendar import calendar_features
 from guess_omie_price.sources.http import HttpClient, SourceError
@@ -73,6 +75,17 @@ def main(argv=None):
     coverage = commands.add_parser('coverage', help='Audit stored delivery coverage')
     coverage.add_argument('--from', dest='start', type=date.fromisoformat, required=True)
     coverage.add_argument('--to', dest='end', type=date.fromisoformat, required=True)
+    dataset = commands.add_parser('dataset', help='Build a daily point-in-time dataset')
+    dataset.add_argument('--from', dest='start', type=date.fromisoformat, required=True)
+    dataset.add_argument('--to', dest='end', type=date.fromisoformat, required=True)
+    dataset.add_argument('--policy', choices=POLICIES, default='strict')
+    dataset.add_argument('--snapshot-at', type=datetime.fromisoformat,
+                         help='Timezone-aware ISO timestamp (default: current UTC time)')
+    dataset.add_argument('--cutoff', type=local_time.fromisoformat, default=local_time(12, 35),
+                         help='Local prediction time on D-1 (default: 12:35)')
+    detail = dataset.add_mutually_exclusive_group()
+    detail.add_argument('--summary-only', action='store_true')
+    detail.add_argument('--include-evidence', action='store_true')
     fetch = commands.add_parser('fetch', help='Download delivery dates inclusive')
     fetch.add_argument('source', choices=['omie', 'esios', 'mibgas'])
     fetch.add_argument('--from', dest='start', type=date.fromisoformat, required=True)
@@ -115,6 +128,13 @@ def main(argv=None):
                 print(json.dumps(store.status(), indent=2))
             elif args.command == 'coverage':
                 print(json.dumps(coverage_report(store, args.start, args.end), indent=2))
+            elif args.command == 'dataset':
+                result = build_daily_dataset(
+                    store, args.start, args.end, policy=args.policy,
+                    snapshot_at=args.snapshot_at if args.snapshot_at is not None else datetime.now(UTC),
+                    clock=args.cutoff)
+                print(json.dumps(result.to_dict(summary_only=args.summary_only,
+                                                include_evidence=args.include_evidence), indent=2))
             else:
                 rows = stored_day(store, args.date, args.zone, datetime.now(UTC))
                 value = daily_price(rows, args.date, args.zone)
