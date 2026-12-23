@@ -26,7 +26,7 @@ available_at = published_at or retrieved_at
 
 | Fuente | Evidencia actual | Pendiente |
 | --- | --- | --- |
-| OMIE | Ficheros `.1` con precios históricos y fecha de entrega | Publicación de la versión exacta, revisiones posteriores y política de precio objetivo |
+| OMIE | Ficheros MARGINALPDBC (incluidas revisiones encontradas tras un 404) con precios históricos y fecha de entrega | Publicación de la versión exacta, revisiones posteriores y política de precio objetivo |
 | ESIOS | Previsiones D+1 horarias; `values_updated_at` histórico observado en D−1 alrededor de 10:50 | Acreditar si el metadato identifica la versión difundida públicamente antes del corte |
 | MIBGAS | Día de entrega, sesión deducible para D+1/D+2/D+3, distinción apertura/referencia/último y captura local del Excel | Horarios efectivos de publicación por producto, revisión de versiones y disponibilidad histórica de cada campo |
 | Calendario | Reglas de calendario nacional generadas localmente | Versiones de dependencias y reglas históricas de publicación de festivos si son relevantes |

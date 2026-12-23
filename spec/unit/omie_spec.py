@@ -8,7 +8,7 @@ from mamba import description, it
 
 from guess_omie_price.cli import fetch_omie
 from guess_omie_price.sources.http import SourceError
-from guess_omie_price.sources.omie import (DOWNLOAD_URL, OmieSource, daily_price,
+from guess_omie_price.sources.omie import (CATALOG_PARAMS, CATALOG_URL, DOWNLOAD_URL, OmieSource, daily_price,
                                            delivery_intervals, parse_marginalpdbc, stored_day)
 from guess_omie_price.storage.sqlite import SQLiteStore
 
@@ -113,6 +113,88 @@ with description('OMIE data source'):
         assert client.get.call_args_list[0].args == (DOWNLOAD_URL,)
         assert client.get.call_args_list[1].kwargs['params']['filename'] == 'marginalpdbc_20251002.1'
         reject(lambda: list(OmieSource(client).fetch(day, day - timedelta(days=1))))
+
+    with it('discovers the listed revision for 2023-05-28 after a 404'):
+        day = date(2023, 5, 28)
+        client = Mock()
+        listing = ('<a>marginalpdbc_20230529.1</a>'
+                   '<a href="?filename=marginalpdbc_20230528.2">marginalpdbc_20230528.2</a>'
+                   '<a>marginalpdbc_20230527.1</a>')
+        client.get.side_effect = [SourceError('not found', status_code=404),
+                                  Mock(text=listing), Mock(content=synthetic(day))]
+        rows = OmieSource(client).fetch_day(day)
+        assert len(rows) == 48
+        assert all(r.published_at is None for r in rows)
+        calls = client.get.call_args_list
+        assert calls[0].kwargs['params']['filename'] == 'marginalpdbc_20230528.1'
+        assert calls[1].args == (CATALOG_URL,) and calls[1].kwargs['params'] == CATALOG_PARAMS
+        assert calls[2].args == (DOWNLOAD_URL,)
+        assert calls[2].kwargs['params']['filename'] == 'marginalpdbc_20230528.2'
+
+    with it('selects the highest numeric listed revision only for the requested date'):
+        day = date(2023, 5, 28)
+        client = Mock()
+        listing = ('marginalpdbc_20230528.2 marginalpdbc_20230528.10 '
+                   'marginalpdbc_20230528.3 marginalpdbc_20230529.12 '
+                   'marginalpdbc_20230528.99.backup marginalpdbc_20230528.98-old')
+        client.get.side_effect = [SourceError('not found', status_code=404),
+                                  Mock(text=listing), Mock(content=synthetic(day))]
+        assert len(OmieSource(client).fetch_day(day)) == 48
+        assert client.get.call_args.kwargs['params']['filename'] == 'marginalpdbc_20230528.10'
+
+    with it('fails explicitly when a 404 has no listed revision for the requested date'):
+        day = date(2023, 5, 28)
+        client = Mock()
+        client.get.side_effect = [SourceError('not found', status_code=404),
+                                  Mock(text='marginalpdbc_20230527.2 marginalpdbc_20230528.1')]
+        try:
+            OmieSource(client).fetch_day(day)
+        except SourceError as exc:
+            assert exc.status_code == 404 and 'no revision found' in str(exc)
+        else:
+            raise AssertionError('Expected missing revision error')
+        assert client.get.call_count == 2
+
+    with it('does not search revisions after non-404 errors or invalid file contents'):
+        day = date(2023, 5, 28)
+        for status in (None, 403, 429, 500):
+            client = Mock()
+            client.get.side_effect = SourceError('failure', status_code=status)
+            try:
+                OmieSource(client).fetch_day(day)
+            except SourceError as exc:
+                assert exc.status_code == status
+            else:
+                raise AssertionError('Expected acquisition error')
+            assert client.get.call_count == 1
+        client = Mock()
+        client.get.return_value = Mock(content=b'<html>invalid</html>')
+        reject(lambda: OmieSource(client).fetch_day(day))
+        assert client.get.call_count == 1
+
+    with it('does not hide catalog failures or errors in a discovered revision'):
+        day = date(2023, 5, 28)
+        for status in (403, 404, 500):
+            for responses in ([SourceError('not found', status_code=404),
+                               SourceError('catalog failure', status_code=status)],
+                              [SourceError('not found', status_code=404),
+                               Mock(text='marginalpdbc_20230528.2'),
+                               SourceError('revision failure', status_code=status)]):
+                client = Mock()
+                client.get.side_effect = responses
+                try:
+                    OmieSource(client).fetch_day(day)
+                except SourceError as exc:
+                    assert exc.status_code == status
+                else:
+                    raise AssertionError('Expected acquisition error')
+                assert client.get.call_count == len(responses)
+        client = Mock()
+        client.get.side_effect = [SourceError('not found', status_code=404),
+                                  Mock(text='marginalpdbc_20230528.2'),
+                                  Mock(content=b'<html>invalid revision</html>')]
+        reject(lambda: OmieSource(client).fetch_day(day))
+        assert client.get.call_count == 3
 
     with it('persists both zones and limits as-of queries to delivery bounds'):
         day = date(2025, 10, 1)

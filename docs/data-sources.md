@@ -4,7 +4,7 @@ Las fechas de `fetch --from/--to` son fechas locales de entrega inclusivas. Las 
 
 ## OMIE
 
-Fuente: [repositorio público de ficheros OMIE](https://www.omie.es/es/file-access-list). Se utiliza `marginalpdbc_aaaammdd.1`, con columnas año, mes, día, periodo, precio PT y precio ES. Solo se solicita la versión `.1`; no se presupone que sea la última. Se valida cabecera, terminador, fecha, secuencia, número de periodos y precios finitos (incluidos negativos).
+Fuente: [repositorio público de ficheros OMIE](https://www.omie.es/es/file-access-list). Se utilizan ficheros `marginalpdbc_aaaammdd.n`, con columnas año, mes, día, periodo, precio PT y precio ES. Primero se solicita `.1`; si devuelve HTTP 404, se consulta el listado público de MARGINALPDBC y se descarga el sufijo numérico mayor anunciado para esa misma fecha. Por ejemplo, el listado incluye `marginalpdbc_20230528.2` en lugar de `.1`. No se presupone que `.1` sea la última revisión si sigue accesible. Una revisión no encontrada, una descarga fallida o un fichero inválido interrumpen la adquisición, sin omitir la jornada. No se registra el sufijo como fecha de publicación ni se cambia el esquema de observaciones. Se valida cabecera, terminador, fecha, secuencia, número de periodos y precios finitos (incluidos negativos).
 
 | Indicador | Zona | Unidad | Resolución |
 | --- | --- | --- | --- |

@@ -1,4 +1,7 @@
 """OMIE public day-ahead prices (MARGINALPDBC)."""
+import logging
+import re
+
 from datetime import UTC, date, datetime, time, timedelta
 from math import isfinite
 from statistics import mean
@@ -14,6 +17,11 @@ ZONES = ('PT', 'ES')
 MARKET_TZ = ZoneInfo('Europe/Madrid')
 QUARTER_HOUR_START = date(2025, 10, 1)
 DOWNLOAD_URL = 'https://www.omie.es/es/file-download'
+CATALOG_URL = 'https://www.omie.es/es/file-access-list'
+CATALOG_PARAMS = {'dir': 'Precios horarios del mercado diario en España ',
+                  'parents[0]': '/ ', 'parents[1]': 'Mercado Diario ',
+                  'parents[2]': '1. Precios ', 'realdir': 'marginalpdbc'}
+logger = logging.getLogger(__name__)
 
 
 def delivery_intervals(day):
@@ -76,12 +84,39 @@ class OmieSource(DataSource):
     def __init__(self, client: HttpClient):
         self.client = client
 
+    def _download(self, filename):
+        try:
+            return self.client.get(DOWNLOAD_URL, params={'parents': 'marginalpdbc', 'filename': filename})
+        except SourceError as exc:
+            raise SourceError(f'OMIE {filename}: {exc}', status_code=exc.status_code) from exc
+
+    def _revised_filename(self, day):
+        # The public archive can retain only the revised file (e.g. .2).
+        # Discover the exact delivery date rather than guessing suffixes.
+        try:
+            response = self.client.get(CATALOG_URL, params=CATALOG_PARAMS)
+        except SourceError as exc:
+            raise SourceError(f'OMIE {day}: revision listing failed: {exc}',
+                              status_code=exc.status_code) from exc
+
+        stem = f'marginalpdbc_{day:%Y%m%d}'
+        pattern = rf'(?<![\w.-]){re.escape(stem)}\.([1-9]\d*)(?![\w.-])'
+        revisions = [int(n) for n in re.findall(pattern, response.text) if int(n) > 1]
+        if not revisions:
+            raise SourceError(f'OMIE {stem}.1: HTTP 404; no revision found in public listing',
+                              status_code=404)
+        return f'{stem}.{max(revisions)}'
+
     def fetch_day(self, day):
         filename = f'marginalpdbc_{day:%Y%m%d}.1'
         try:
-            response = self.client.get(DOWNLOAD_URL, params={'parents': 'marginalpdbc', 'filename': filename})
+            response = self._download(filename)
         except SourceError as exc:
-            raise SourceError(f'OMIE {filename}: {exc}') from exc
+            if exc.status_code != 404:
+                raise
+            filename = self._revised_filename(day)
+            logger.info('OMIE %s: fetching listed revision %s', day, filename)
+            response = self._download(filename)
         # No proven publication timestamp: do not infer one from delivery date or HTTP headers.
         return parse_marginalpdbc(response.content, day, datetime.now(UTC))
 
