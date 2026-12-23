@@ -32,7 +32,7 @@ evidencia, que puede producir JSON de gran tamaño. La selección no es una
 transacción global de lectura: construir el corpus definitivo sin
 importaciones concurrentes.
 
-## Columnas iniciales (versión 1)
+## Columnas iniciales (versión 2)
 
 El catálogo JSON identifica nombre, fuente, indicador, zona, unidad,
 desplazamiento de entrega respecto a D, agregación y obligatoriedad.
@@ -77,8 +77,12 @@ jornadas completas con alguna entrada reconstruida.
 
 ## Separación de etiquetas y evaluación
 
-La etiqueta selecciona por intervalo la versión OMIE ES con
-`available_at` más reciente entre las capturadas hasta el snapshot.
+La etiqueta selecciona por intervalo la revisión numérica OMIE ES mayor
+entre las capturadas hasta el snapshot, y a igualdad de revisión la versión
+con `available_at` más reciente. Las capturas antiguas no identificadas solo
+se usan si no existe una revisión identificada para ese intervalo. Esto
+representa la última revisión conocida en el snapshot, no una garantía de
+que sea la definitiva del mercado.
 Es un resultado retrospectivo, no una variable de entrada; el selector
 de variables sigue prohibiendo el precio OMIE de D o posterior.
 

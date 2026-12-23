@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from guess_omie_price.sources.base import Observation, as_utc
 
 TZ = ZoneInfo('Europe/Madrid')
-POLICY_VERSION = '1'
+POLICY_VERSION = '2'
 POLICIES = ('strict', 'reconstructed')
 ESIOS_INDICATORS = frozenset(('demand_forecast_d1', 'wind_forecast_d1',
                               'pv_forecast_d1', 'wind_pv_forecast_d1'))
@@ -39,7 +39,23 @@ def _reconstruct(obs: Observation) -> Availability | None:
     day = obs.delivery_start.astimezone(TZ).date()
     previous = day - timedelta(days=1)
     if (obs.source, obs.indicator, obs.unit) == ('OMIE', 'day_ahead_price', 'EUR/MWh') and obs.zone in ('ES', 'PT'):
-        return Availability(local_at(day, time.min), 'omie-delivery-midnight', True)
+        effective = local_at(day, time.min)
+        if obs.source_revision is not None:
+            if not obs.source_catalog_modified_at:
+                return None
+            try:
+                modified = datetime.fromisoformat(obs.source_catalog_modified_at)
+            except ValueError:
+                return None
+            if modified.tzinfo is not None:
+                return None
+            # The catalog's timezone and publication semantics are not proven.
+            # Use the next local midnight, rather than backdating to the hour.
+            effective = max(effective, local_at(modified.date() + timedelta(days=1), time.min))
+            if effective > obs.retrieved_at:
+                return None
+            return Availability(effective, 'omie-catalog-modified-next-midnight', True)
+        return Availability(effective, 'omie-delivery-midnight', True)
     if (obs.source, obs.zone, obs.unit) == ('ESIOS', 'ES-PEN', 'MWh') and obs.indicator in ESIOS_INDICATORS:
         updated = obs.source_updated_at
         if updated is None or updated > obs.retrieved_at or updated.astimezone(TZ).date() != previous:

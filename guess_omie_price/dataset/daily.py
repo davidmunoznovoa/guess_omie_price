@@ -8,7 +8,7 @@ from guess_omie_price.dataset.selection import SelectedObservation, select_featu
 from guess_omie_price.sources import esios, mibgas, omie
 from guess_omie_price.sources.base import Observation, as_utc
 
-DATASET_VERSION = '1'
+DATASET_VERSION = '2'
 
 
 @dataclass(frozen=True, slots=True)
@@ -171,7 +171,7 @@ class DailyDataset:
             'to': self.end.isoformat(),
             'target': {'source': omie.SOURCE, 'indicator': omie.INDICATOR,
                        'zone': 'ES', 'unit': omie.UNIT, 'aggregation': 'mean',
-                       'version_selection': 'latest_at_snapshot'},
+                       'version_selection': 'highest_revision_at_snapshot'},
             'feature_catalog': [asdict(spec) for spec in self.catalog],
             'summary': self.summary(),
         }
@@ -232,7 +232,8 @@ def _target(store, day, snapshot_at):
     latest = {}
     for obs in versions:
         key = (obs.delivery_start, obs.delivery_end)
-        if key not in latest or obs.available_at > latest[key].available_at:
+        if key not in latest or (obs.source_revision or 0, obs.available_at) > (
+                latest[key].source_revision or 0, latest[key].available_at):
             latest[key] = obs
     rows = tuple(latest[key] for key in sorted(latest))
     quality = _quality(rows, set(intervals))

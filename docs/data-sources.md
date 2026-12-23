@@ -4,7 +4,9 @@ Las fechas de `fetch --from/--to` son fechas locales de entrega inclusivas. Las 
 
 ## OMIE
 
-Fuente: [repositorio público de ficheros OMIE](https://www.omie.es/es/file-access-list). Se utilizan ficheros `marginalpdbc_aaaammdd.n`, con columnas año, mes, día, periodo, precio PT y precio ES. Primero se solicita `.1`; si devuelve HTTP 404, se consulta el listado público de MARGINALPDBC y se descarga el sufijo numérico mayor anunciado para esa misma fecha. Por ejemplo, el listado incluye `marginalpdbc_20230528.2` en lugar de `.1`. No se presupone que `.1` sea la última revisión si sigue accesible. Una revisión no encontrada, una descarga fallida o un fichero inválido interrumpen la adquisición, sin omitir la jornada. No se registra el sufijo como fecha de publicación ni se cambia el esquema de observaciones. Se valida cabecera, terminador, fecha, secuencia, número de periodos y precios finitos (incluidos negativos).
+Fuente: [repositorio público de ficheros OMIE](https://www.omie.es/es/file-access-list). Se utilizan ficheros `marginalpdbc_aaaammdd.n`, con columnas año, mes, día, periodo, precio PT y precio ES. Se consulta una sola vez por ejecución el catálogo público de MARGINALPDBC y se indexan todas las revisiones por fecha, en orden numérico. No se presupone que `.1` exista ni que sea la última. Se descargan todas las revisiones anunciadas que no tengan una captura completa con el mismo nombre y metadato de modificación; `--refresh` fuerza una nueva captura. Una fecha ausente, una descarga fallida o un fichero inválido interrumpen la adquisición, sin omitir la jornada. Se valida cabecera, terminador, fecha, secuencia, número de periodos y precios finitos (incluidos negativos).
+
+Cada observación OMIE registra `source_revision`, `source_filename` y `source_catalog_modified_at` (columna «Modificado», normalizada a ISO sin zona horaria asignada). No se utiliza esta columna como publicación acreditada ni se cambia `retrieved_at`. La migración SQLite 2→3 añade tres columnas anulables; las capturas antiguas conservan los metadatos desconocidos como `NULL`. Para reconciliar el histórico basta repetir `fetch omie` sobre el rango: se descargan una vez las revisiones que todavía no estén identificadas. No se atribuye una revisión retrospectivamente a una captura antigua aunque coincidan sus precios. Se conservan las capturas anteriores aunque el proveedor retire un fichero del catálogo. No se archivan los bytes originales; un cambio de contenido sin cambio de nombre ni fecha de modificación requiere `--refresh` para detectarse.
 
 | Indicador | Zona | Unidad | Resolución |
 | --- | --- | --- | --- |
@@ -17,7 +19,7 @@ Fuente: [repositorio público de ficheros OMIE](https://www.omie.es/es/file-acce
 | Cambio a verano | 23 | 92 |
 | Cambio a invierno | 25 | 100 |
 
-Los intervalos se construyen entre medianoches locales convertidas a UTC. La media diaria es aritmética para periodos de igual duración y solo se calcula para un día completo; la CLI redondea a dos decimales. No se guarda una media redundante. La descarga guarda ambas zonas atómicamente por día; se omiten días completos salvo `--refresh`. Una interrupción conserva jornadas anteriores.
+Los intervalos se construyen entre medianoches locales convertidas a UTC. La media diaria es aritmética para periodos de igual duración y solo se calcula para un día completo; la CLI redondea a dos decimales. No se guarda una media redundante. La descarga guarda ambas zonas y todas las nuevas revisiones atómicamente por día; se omiten días con todas las revisiones anunciadas ya capturadas salvo `--refresh`. Una interrupción conserva jornadas anteriores.
 
 ## ESIOS
 

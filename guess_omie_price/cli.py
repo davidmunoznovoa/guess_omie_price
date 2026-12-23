@@ -15,8 +15,8 @@ from guess_omie_price.dataset.daily import build_daily_dataset
 from guess_omie_price.sources import esios, mibgas
 from guess_omie_price.sources.calendar import calendar_features
 from guess_omie_price.sources.http import HttpClient, SourceError
-from guess_omie_price.sources.omie import (OmieSource, ZONES, complete_day, daily_price,
-                                           delivery_dates, stored_day)
+from guess_omie_price.sources.omie import (OmieSource, ZONES, daily_price, delivery_dates,
+                                           stored_day, stored_entry_complete)
 from guess_omie_price.storage.sqlite import SQLiteStore
 
 
@@ -24,16 +24,24 @@ def fetch_omie(store, start, end, refresh=False):
     inserted = skipped = downloaded = 0
     with HttpClient() as client:
         source = OmieSource(client)
+        requests = 0
         for day in delivery_dates(start, end):
+            entries = source.entries(day)
             cutoff = datetime.now(UTC)
-            if not refresh and all(complete_day(stored_day(store, day, zone, cutoff), day, zone)
-                                   for zone in ZONES):
+            pending = [entry for entry in entries if refresh or
+                       not stored_entry_complete(store, entry, cutoff)]
+            if not pending:
                 skipped += 1
                 continue
-            if downloaded:
-                time.sleep(1)
-            logging.info('Fetching OMIE %s', day)
-            inserted += store.save(source.fetch_day(day))
+            rows = []
+            for entry in pending:
+                if requests:
+                    time.sleep(1)
+                logging.info('Fetching OMIE %s (%s)', day, entry.filename)
+                rows.extend(source.fetch_entry(entry))
+                requests += 1
+            # A day with several listed revisions is committed atomically.
+            inserted += store.save(rows)
             downloaded += 1
     return {'downloaded_days': downloaded, 'skipped_days': skipped, 'inserted_versions': inserted}
 

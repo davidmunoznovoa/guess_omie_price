@@ -219,7 +219,7 @@ with description('Daily point-in-time dataset'):
             payload = json.loads(json.dumps(result.to_dict(include_evidence=True)))
             row = payload['rows'][0]
             assert payload['snapshot_at'] == CAPTURE.isoformat()
-            assert payload['policy'] == 'reconstructed' and payload['policy_version'] == '1'
+            assert payload['policy'] == 'reconstructed' and payload['policy_version'] == '2'
             assert 'target_eur_mwh' not in row['features'] and row['target_eur_mwh'] == 49.5
             evidence = row['feature_evidence']['demand_forecast_d1'][0]
             assert evidence['observation']['retrieved_at'] == CAPTURE.isoformat()

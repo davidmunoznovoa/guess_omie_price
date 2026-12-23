@@ -19,9 +19,11 @@ def _prefer(candidate: SelectedObservation, current: SelectedObservation) -> boo
     a, b = candidate.availability, current.availability
     if a.reconstructed != b.reconstructed:
         return not a.reconstructed
+    x, y = candidate.observation, current.observation
+    if (x.source_revision or 0) != (y.source_revision or 0):
+        return (x.source_revision or 0) > (y.source_revision or 0)
     if a.effective_at != b.effective_at:
         return a.effective_at > b.effective_at
-    x, y = candidate.observation, current.observation
     if a.rule == b.rule == 'esios-d1-schedule-and-update':
         if x.source_updated_at != y.source_updated_at:
             return x.source_updated_at > y.source_updated_at
@@ -55,12 +57,19 @@ def select_feature_versions(store, source: str, indicator: str, zone: str, unit:
             raise ValueError('Target-day and future OMIE prices cannot be features')
 
     selected = {}
-    for obs in store.versions(source, indicator, zone, unit, delivery_from=start,
-                              delivery_to=end, snapshot_at=snapshot):
+    versions = store.versions(source, indicator, zone, unit, delivery_from=start,
+                              delivery_to=end, snapshot_at=snapshot)
+    tagged = {(obs.delivery_start, obs.delivery_end) for obs in versions
+              if obs.source_revision is not None}
+    for obs in versions:
         decision = assess_availability(obs, cutoff, policy, snapshot_at=snapshot)
         if decision is None:
             continue
         key = (obs.delivery_start, obs.delivery_end)
+        # Do not let an untagged legacy capture bypass a known revision's
+        # later catalog date. Genuine strict evidence is still eligible.
+        if decision.reconstructed and obs.source_revision is None and key in tagged:
+            continue
         candidate = SelectedObservation(obs, decision)
         if key not in selected or _prefer(candidate, selected[key]):
             selected[key] = candidate
