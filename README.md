@@ -7,7 +7,7 @@
 
 Motor experimental de predicción del precio del mercado diario ibérico de electricidad. El primer objetivo es estimar el precio medio diario español del día siguiente antes de las 12:40 (hora peninsular) y comparar su rendimiento con referencias estadísticas y las apuestas de GiscePool.
 
-**Estado de desarrollo (fase 2, objetivo `2.0.0.dev2`):** adquisición versionada, auditoría de cobertura, dataset diario con disponibilidad temporal e ingeniería de hasta 105 variables predictivas implementados. El motor de backtesting y sus métricas siguen pendientes. Todavía no genera predicciones. La versión instalada continúa siendo `2.0.0.dev1` hasta cerrar la fase.
+**Estado de desarrollo (fase 2, objetivo `2.0.0.dev2`):** adquisición versionada, auditoría de cobertura, dataset diario con disponibilidad temporal e ingeniería de hasta 105 variables predictivas implementados. La planificación cronológica de particiones está implementada; el motor de backtesting y sus métricas siguen pendientes. Todavía no genera predicciones. La versión instalada continúa siendo `2.0.0.dev1` hasta cerrar la fase.
 
 ## Instalación
 
@@ -73,6 +73,16 @@ El dataset contiene una fila por fecha de entrega D, con entradas seleccionadas 
 
 OMIE consulta el catálogo una vez por ejecución de `fetch omie`, descarga las revisiones anunciadas aún no capturadas y conserva las anteriores. Repetir la descarga sobre históricos previos a la migración 2→3 reconcilia sus revisiones sin atribuir identidades retrospectivamente. Véanse [catálogo de fuentes](docs/data-sources.md), [cobertura](docs/coverage.md) y [dataset diario](docs/dataset.md).
 
+## Planificación del backtesting
+
+```bash
+guess-omie-price splits --from 2023-01-18 --to 2026-12-21 \
+    --test-from 2026-01-01 --strategy expanding \
+    --train-days 365 --validation-days 28
+```
+
+`splits` genera un plan JSON de ventanas cronológicas de entrenamiento y validación y un bloque final de prueba reservado. No necesita SQLite; las fechas y recuentos son nominales y no certifican cobertura o disponibilidad. Véase [backtesting cronológico](docs/backtesting.md).
+
 ## Fuentes de datos
 
 | Fuente | Datos | Resolución |
@@ -96,6 +106,7 @@ mamba spec/unit
 - [Disponibilidad temporal y metodología](docs/temporal-availability.md)
 - [Auditoría de cobertura y calidad](docs/coverage.md)
 - [Dataset diario e ingeniería de variables](docs/dataset.md)
+- [Backtesting cronológico](docs/backtesting.md)
 - [Desarrollo y pruebas](docs/development.md)
 - [Hoja de ruta y deuda técnica](docs/roadmap.md)
 - [Historial de cambios](CHANGELOG.md)

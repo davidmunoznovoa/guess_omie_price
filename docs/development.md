@@ -30,6 +30,7 @@ La fase 1 se cerró con 41 ejemplos sin errores; la fase 2, hasta el bloque 2.5.
 | `market_features_spec.py` | Retardos y ventanas, granularidad y revisiones tardías |
 | `energy_features_spec.py` | Demanda residual, perfiles y cotizaciones gasistas |
 | `seasonality_spec.py` | Calendario, ciclos y metadatos |
+| `splits_spec.py` | Ventanas temporales, gap, holdout, cambios de hora y CLI sin SQLite |
 
 Las fixtures OMIE y ESIOS reproducen las respuestas reales de las fuentes, incluyendo cambios de hora. Los tests MIBGAS construyen libros representativos en memoria. Las pruebas unitarias no requieren tokens ni red. Los tests originales en `spec/integration/` son pruebas de red heredadas, no una suite de integración v2; no se ejecutan en CI y pueden fallar por cambios de formatos. La documentación original se mantiene en `legacy-v1.md`.
 

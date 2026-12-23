@@ -21,7 +21,9 @@ CLI ──> adaptador de fuente ──> HttpClient ──> proveedor
                  ├──> Features de mercado, energía y calendario
                  └──> Etiqueta retrospectiva separada
 
---- Evolución prevista, aún no implementada ---
+Plan de particiones cronológicas ──> splits (sin SQLite)
+
+--- Motor de evaluación previsto, aún no implementado ---
 Dataset ──> Backtesting / Evaluation <── Models
                          │
                          ▼
@@ -45,6 +47,7 @@ Dataset ──> Backtesting / Evaluation <── Models
 | `dataset/market.py` | Retardos, ventanas y estadísticas de precios eléctricos |
 | `dataset/energy.py` | Fundamentos eléctricos y gasistas |
 | `dataset/seasonality.py` | Calendario ES/PT, ciclos y metadatos de reproducibilidad |
+| `backtesting/splits.py` | Particiones temporales, rangos nominales, cortes de ajuste y prueba reservada |
 
 `HttpClient` reintenta GET para 429, 500, 502, 503 y 504, con backoff configurado de 0,5 s; no respeta automáticamente `Retry-After`. No registra URLs completas en sus advertencias de adquisición; incluye el código HTTP si existe. Los adaptadores OMIE y ESIOS validan cada jornada antes de guardarla. OMIE consulta el catálogo una vez por ejecución y realiza una pausa de un segundo entre peticiones de ficheros; ESIOS realiza pausas entre peticiones. MIBGAS valida los libros requeridos antes de insertar el lote en SQLite. El caché de ficheros no forma parte de esa transacción SQLite.
 

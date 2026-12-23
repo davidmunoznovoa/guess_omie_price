@@ -4,7 +4,7 @@ Los cambios relevantes se documentan siguiendo las categorías de [Keep a Change
 
 ## [Unreleased] — objetivo 2.0.0.dev2
 
-Segunda fase en desarrollo. Dataset histórico e ingeniería de variables implementados; backtesting, métricas y validación global pendientes. El paquete conserva la versión `2.0.0.dev1` hasta el cierre de la fase.
+Segunda fase en desarrollo. Dataset histórico, ingeniería de variables y planificación cronológica implementados; motor de backtesting, métricas y validación global pendientes. El paquete conserva la versión `2.0.0.dev1` hasta el cierre de la fase.
 
 ### Added
 
@@ -15,6 +15,7 @@ Segunda fase en desarrollo. Dataset histórico e ingeniería de variables implem
 - Comando `dataset`: filas diarias, 21 entradas base, etiqueta retrospectiva separada, calidad y evidencia opcional.
 - Ingeniería opcional de 84 variables: 32 de mercado eléctrico, 20 de previsiones eléctricas, 13 de gas y 19 de calendario y estacionalidad; 105 entradas con todos los grupos activos.
 - Metadatos de dependencias, unidades, calendario y reglas horarias para reproducibilidad del dataset (formato 5).
+- Comando `splits` y API de planificación cronológica: ventanas expansivas o deslizantes, gap opcional, prueba final reservada y corte de ajuste por fold.
 - Documentación de cobertura, selección temporal y construcción del dataset; ampliación de la suite unitaria a 119 ejemplos validados localmente en Python 3.13.
 
 ### Changed

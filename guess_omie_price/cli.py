@@ -9,6 +9,7 @@ from datetime import UTC, date, datetime, time as local_time
 from importlib.metadata import version
 from pathlib import Path
 
+from guess_omie_price.backtesting.splits import STRATEGIES, build_split_plan
 from guess_omie_price.dataset.availability import POLICIES
 from guess_omie_price.dataset.coverage import coverage_report
 from guess_omie_price.dataset.daily import build_daily_dataset
@@ -100,6 +101,20 @@ def main(argv=None):
     detail = dataset.add_mutually_exclusive_group()
     detail.add_argument('--summary-only', action='store_true')
     detail.add_argument('--include-evidence', action='store_true')
+    splits = commands.add_parser('splits', help='Plan chronological validation and a reserved test block')
+    splits.add_argument('--from', dest='start', type=date.fromisoformat, required=True)
+    splits.add_argument('--to', dest='end', type=date.fromisoformat, required=True)
+    splits.add_argument('--test-from', dest='test_start', type=date.fromisoformat, required=True,
+                        help='First delivery day of the reserved final test block')
+    splits.add_argument('--strategy', choices=STRATEGIES, default='expanding')
+    splits.add_argument('--train-days', type=int, default=365,
+                        help='Minimum expanding or fixed sliding training days (default: 365)')
+    splits.add_argument('--validation-days', type=int, default=28,
+                        help='Validation block length in calendar days (default: 28)')
+    splits.add_argument('--gap-days', type=int, default=0,
+                        help='Calendar days excluded between training and evaluation')
+    splits.add_argument('--cutoff', type=local_time.fromisoformat, default=local_time(12, 35),
+                        help='Local prediction time on D-1 (default: 12:35)')
     fetch = commands.add_parser('fetch', help='Download delivery dates inclusive')
     fetch.add_argument('source', choices=['omie', 'esios', 'mibgas'])
     fetch.add_argument('--from', dest='start', type=date.fromisoformat, required=True)
@@ -119,6 +134,13 @@ def main(argv=None):
     try:
         if args.command == 'calendar':
             print(json.dumps(calendar_features(args.date, args.country), indent=2))
+        elif args.command == 'splits':
+            result = build_split_plan(
+                args.start, args.end, test_start=args.test_start,
+                strategy=args.strategy, train_days=args.train_days,
+                validation_days=args.validation_days, gap_days=args.gap_days,
+                clock=args.cutoff)
+            print(json.dumps(result.to_dict(), indent=2))
         elif args.command == 'init':
             store.initialize()
             print(f'Database initialized: {store.path}')

@@ -21,11 +21,11 @@ Plan incremental del motor experimental `guess_omie_price`. Las numeraciones son
 | 2.3 — Cobertura, calidad y consistencia | Implementada y validada con muestras reales |
 | 2.4 — Dataset diario | Implementado (formato v5) |
 | 2.5 — Ingeniería de variables | Completada: 105 entradas candidatas (21 base + 84 derivadas) |
-| 2.6 — Backtesting cronológico | Siguiente |
+| 2.6 — Backtesting cronológico | En curso: planificación (2.6.1) implementada; motor y registro pendientes |
 | 2.7 — Métricas de evaluación | Pendiente |
 | 2.8 — Documentación y validación final | Actualización intermedia; cierre pendiente |
 
-La etapa 2.6 deberá definir particiones expansivas/deslizantes, una interfaz de evaluación independiente de los modelos y un registro reproducible de experimentos. Las etiquetas de entrenamiento han de seleccionarse según el corte de entrenamiento, sin reutilizar revisiones futuras del resultado retrospectivo. Las transformaciones aprendidas, imputaciones y selección de variables se ajustarán exclusivamente con datos de entrenamiento. Las métricas se implementarán antes de los primeros modelos; no se atribuye todavía utilidad predictiva a las 105 entradas.
+La etapa 2.6 dispone del plan de particiones expansivas/deslizantes con prueba reservada; faltan una interfaz de evaluación independiente de los modelos y un registro reproducible de experimentos. Véase [backtesting cronológico](backtesting.md). Las etiquetas de entrenamiento han de seleccionarse según el corte de entrenamiento, sin reutilizar revisiones futuras del resultado retrospectivo. Las transformaciones aprendidas, imputaciones y selección de variables se ajustarán exclusivamente con datos de entrenamiento. Las métricas se implementarán antes de los primeros modelos; no se atribuye todavía utilidad predictiva a las 105 entradas.
 
 Objetivo de versión de la fase: `2.0.0.dev2`, sin release pública. La fase 3 introducirá las primeras predicciones y comparaciones con baselines.
 
