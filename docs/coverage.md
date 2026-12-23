@@ -55,3 +55,22 @@ huecos en todo el corpus.
 Repetir el informe sobre todo el rango al finalizar adquisición y
 reconciliación de OMIE; guardar los resultados junto al resumen del dataset
 estricto y reconstruido (véase [desarrollo](development.md)).
+
+## Recuentos esperados para el cierre
+
+| Año | Jornadas | OMIE por zona | ESIOS por indicador | MIBGAS por indicador |
+| --- | ---: | ---: | ---: | ---: |
+| 2023 (desde 04/01) | 362 | 8.688 | 8.688 | 362 |
+| 2024 | 366 | 8.784 | 8.784 | 366 |
+| 2025 | 365 | 15.387 | 8.760 | 365 |
+| 2026 (hasta 21/12) | 355 | 34.080 | 8.520 | 355 |
+| **Total** | **1.448** | **66.939** | **34.752** | **1.448** |
+
+En conjunto, 133.878 intervalos OMIE, 139.008 ESIOS y un máximo teórico de
+21.720 observaciones MIBGAS (272.886 obligatorias y 294.606 en total).
+Con las capturas MIBGAS actuales se esperan 293.613 observaciones únicas
+válidas si se completan todas las obligatorias. Son recuentos esperados,
+no una certificación de adquisición. La primera auditoría global parcial
+registró 249.664 huecos obligatorios, 993 opcionales, cero inesperados y
+3.430 comparaciones renovables sin discrepancias. La adquisición se reanudó.
+Los criterios y comandos definitivos están en [validación](validation.md).

@@ -36,7 +36,7 @@ Se exige cobertura completa de 23/24/25 horas en UTC, timestamps consistentes y 
 
 ### Evidencia empírica inicial
 
-Las 24 fixtures cubren seis jornadas: 2023-01-15, 2025-03-29, 2025-03-30, 2025-10-01, 2025-10-26 y 2026-03-29. Cada indicador suma 143 periodos. Se observó resolución horaria incluso tras octubre de 2025 y actualizaciones históricas en D−1 alrededor de las 10:50–10:51. En esos 143 periodos se comprobó `10358 = 1777 + 1779` con diferencia máxima cero redondeada a seis decimales. No se presupone que la identidad sea universal ni se bloquea la adquisición por discrepancias. La cobertura continua desde 2023 no está acreditada por esta muestra.
+Las 24 fixtures cubren seis jornadas: 2023-01-15, 2025-03-29, 2025-03-30, 2025-10-01, 2025-10-26 y 2026-03-29. Cada indicador suma 143 periodos. Se observó resolución horaria incluso tras octubre de 2025 y actualizaciones históricas en D−1 alrededor de las 10:50–10:51. En esos 143 periodos se comprobó `10358 = 1777 + 1779` con diferencia máxima cero redondeada a seis decimales. No se presupone que la identidad sea universal ni se bloquea la adquisición por discrepancias. La cobertura continua desde 2023 no está acreditada por esta muestra. Una auditoría posterior de 174 jornadas por indicador observó 173 actualizaciones en D−1 a las 10:50–10:51 y una actualización posterior al corte (entrega 24/02/2023); véase [disponibilidad temporal](temporal-availability.md).
 
 ## MIBGAS
 

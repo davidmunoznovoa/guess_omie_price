@@ -7,7 +7,7 @@
 
 Motor experimental de predicción del precio del mercado diario ibérico de electricidad. El primer objetivo es estimar el precio medio diario español del día siguiente antes de las 12:40 (hora peninsular) y comparar su rendimiento con referencias estadísticas y las apuestas de GiscePool.
 
-**Estado de desarrollo (fase 2, objetivo `2.0.0.dev2`):** adquisición versionada, auditoría de cobertura, dataset diario con disponibilidad temporal e ingeniería de hasta 105 variables predictivas implementados. La planificación cronológica y el motor de backtesting (API Python, modelos proporcionados por el llamador) están implementados. El registro local de experimentos conserva resultados y huellas de procedencia. Las métricas y comparaciones se calculan sobre artefactos registrados sin reentrenar. Quedan pendientes la validación global y los primeros modelos predictivos propios. La versión instalada continúa siendo `2.0.0.dev1` hasta cerrar la fase.
+**Estado de desarrollo (fase 2, objetivo `2.0.0.dev2`):** infraestructura de datos, dataset diario de hasta 105 variables, backtesting cronológico, registro reproducible de experimentos y métricas implementados. La validación piloto sobre datos reales y la optimización de huellas han sido superadas (178 ejemplos unitarios en Python 3.13). Queda pendiente cerrar la auditoría del corpus completo y el versionado de la fase. Todavía no se incluyen modelos predictivos propios; el motor recibe modelos mediante la API Python. La versión instalada sigue siendo `2.0.0.dev1` hasta el cierre.
 
 ## Instalación
 
@@ -96,7 +96,7 @@ guess-omie-price experiments compare <reference_id> <candidate_id>
 
 La comparación empareja únicamente jornadas evaluables comunes con la misma evidencia de etiqueta y protocolo. Se informa también la cobertura de cada modelo; no se mezclan validación, prueba ni políticas temporales.
 
-Véase [registro de experimentos](docs/backtesting.md#263--registro-de-experimentos-y-reproducibilidad) para el contrato de configuración y las limitaciones de reproducibilidad.
+Las métricas incluyen MAE, RMSE, sesgo, mediana, percentiles 90/95 y máximo del error absoluto, además de cobertura y exclusiones. Véase [backtesting cronológico](docs/backtesting.md) para el contrato de modelos, registro, métricas y limitaciones de reproducibilidad.
 
 ## Fuentes de datos
 
@@ -122,10 +122,11 @@ mamba spec/unit
 - [Auditoría de cobertura y calidad](docs/coverage.md)
 - [Dataset diario e ingeniería de variables](docs/dataset.md)
 - [Backtesting cronológico](docs/backtesting.md)
+- [Protocolo y resultados de validación](docs/validation.md)
 - [Desarrollo y pruebas](docs/development.md)
 - [Hoja de ruta y deuda técnica](docs/roadmap.md)
 - [Historial de cambios](CHANGELOG.md)
-- [Documentación original v1](docs/legacy-v1.md)
+- [Archivo histórico v1 (no aplicable a v2)](docs/legacy-v1.md)
 
 ## Licencia
 

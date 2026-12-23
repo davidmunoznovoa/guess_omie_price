@@ -46,7 +46,9 @@ desplazamiento de entrega respecto a D, agregación y obligatoriedad.
 | Total ampliado | 105 | Los tres grupos |
 
 Los grupos se pueden combinar independientemente. Las 84 entradas nuevas
-son opcionales; los modelos futuros declararán sus requisitos particulares.
+son opcionales en la calidad global del dataset. El motor ya permite declarar
+requisitos particulares mediante `ModelSpec`: una fila incompleta puede ser
+utilizable para un modelo que no necesite sus entradas ausentes.
 
 | Variables | Entrega | Agregación | Obligatorias |
 | --- | --- | --- | --- |
@@ -110,7 +112,7 @@ congelado en el snapshot.
 
 Activar el conjunto ampliado mediante `--market-features` (API:
 `include_market=True`). Sin esta opción y sin los otros grupos se conservan las 21 columnas
-originales. La versión 3 del formato incorpora `delivery_offsets` (días
+originales. El formato actual (v5) conserva `delivery_offsets` (días
 naturales respecto a D) y `output_unit` para identificar las dependencias
 exactas y las unidades de las variables derivadas. `unit` sigue describiendo
 la unidad de la fuente; cuando `output_unit` es nulo coincide con ella.
@@ -174,7 +176,7 @@ y la evaluación cronológicos.
 Activar con `--energy-features` (API: `include_energy=True`), de forma
 independiente de `--market-features`. Se añaden 33 columnas opcionales:
 20 de ESIOS y 13 de MIBGAS. Ambos grupos activados producen 86 entradas
-predictivas, frente a las 21 originales. La versión 4 añade al catálogo
+predictivas, frente a las 21 originales. El catálogo del formato actual conserva
 `dependencies`: lista ordenada de pares `indicator` y `delivery_offset`
 para las variables que combinan varias series o entregas de una misma
 fuente. `source`, `zone` y `unit` identifican la fuente y unidad originales;
@@ -323,3 +325,15 @@ calendárica sobre D+1. No se utilizan resultados del mercado ni previsiones
 posteriores al corte. La disponibilidad histórica de festivos deberá
 verificarse por separado si se pretende certificar un backtest estricto.
 No se imputan variables ni se seleccionan por correlación con la etiqueta.
+
+## Rango experimental y validación
+
+Para el corpus inicial desde el 04/01/2023, se fija el 18/01/2023 como
+primera fila candidata para permitir la ventana eléctrica de 14 días. El
+rango candidato hasta el 21/12/2026 comprende 1.434 jornadas. El piloto
+18/01–31/07/2023 produjo 195 filas, 105 entradas, 195 etiquetas completas
+retrospectivas y 191 filas completas reconstruidas. Las cuatro incompletas
+no implican pérdida de sus etiquetas. Las variables derivadas pueden
+recuperar una revisión elegible en cortes posteriores; sus ausencias no
+se propagan necesariamente a toda la ventana. Véase [validación](validation.md)
+para cobertura, rendimiento y límites de estos resultados.

@@ -58,7 +58,7 @@ Modelos propios / GiscePool
 | `backtesting/splits.py` | Particiones temporales, rangos nominales, cortes de ajuste y prueba reservada |
 | `backtesting/model.py` | Contrato de modelos, catálogo de entradas requeridas y muestras separadas |
 | `backtesting/engine.py` | Ejecución por fold, etiquetas elegibles al ajuste, exclusiones, predicciones y huellas de entradas/etiquetas |
-| `backtesting/fingerprints.py` | Codificación JSON canónica y SHA-256 |
+| `backtesting/fingerprints.py` | JSON canónico, SHA-256 y reutilización de bytes de evidencias inmutables dentro de cada fila |
 | `backtesting/registry.py` | Registro local de ejecuciones, metadatos, identificación por contenido y consulta verificada |
 | `backtesting/metrics.py` | Métricas por jornada y fold, cobertura y comparación emparejada de resultados |
 
@@ -122,3 +122,21 @@ El snapshot limita las capturas, pero no es una transacción global de lectura. 
 ## Alcance
 
 El esquema conserva valores normalizados y sus referencias temporales, no todos los bytes de respuesta de los proveedores. El dataset se genera en JSON, sin persistencia independiente de sus ejecuciones. Las ejecuciones de backtesting y sus predicciones se pueden registrar en JSON; no existe aún registro independiente de adquisiciones ni pesos de modelos. Las métricas se derivan de los resultados inmutables, sin almacenar una copia redundante en SQLite ni alterar el ID del experimento. La arquitectura futura queda descrita en la [hoja de ruta](roadmap.md).
+
+## Versiones de los contratos
+
+| Contrato | Versión |
+| --- | ---: |
+| SQLite | 3 |
+| Política temporal | 2 |
+| Dataset | 5 |
+| Plan de particiones | 1 |
+| Motor de backtesting | 2 |
+| Registro de experimentos | 1 |
+| Métricas | 1 |
+
+Estas versiones son independientes de la versión del paquete. La optimización
+de huellas no altera los contratos ni la representación canónica. Las
+herramientas auxiliares de `tools/audit/` usan las APIs públicas del proyecto
+y copias temporales coherentes de SQLite, sin formar parte del motor instalado.
+Véase [validación](validation.md).

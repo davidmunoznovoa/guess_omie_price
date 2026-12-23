@@ -205,11 +205,11 @@ modelo y las predicciones no numéricas o no finitas interrumpen la ejecución.
 
 El resultado incluye especificación y catálogo de entradas, plan, política,
 snapshot, metadatos de calendario y versiones de formatos. Es serializable
-a JSON y puede persistirse mediante el registro (2.6.3); no contiene todavía
-métricas ni todas las observaciones originales. Se debe utilizar la misma
-base sin importaciones concurrentes durante construcción y evaluación. Las
-métricas (2.7) completarán esta infraestructura; los primeros modelos propios
-llegarán en la fase 3.
+a JSON y puede persistirse mediante el registro (2.6.3); no incluye todas
+las observaciones originales ni una copia de las métricas. Se debe utilizar
+la misma base sin importaciones concurrentes durante construcción y evaluación.
+Las métricas (2.7) se calculan sobre el resultado registrado; los primeros
+modelos propios llegarán en la fase 3.
 
 ## 2.6.3 — Registro de experimentos y reproducibilidad
 
@@ -261,7 +261,7 @@ experimento incluye además todos los resultados y huellas de evidencia. Se
 usa JSON canónico (claves ordenadas, UTF-8, sin espacios de separación y sin
 NaN/Inf). El timestamp de inscripción queda fuera de ambas huellas.
 
-El formato del resultado del motor pasa a `engine_version = '2'`:
+El formato actual del resultado del motor es `engine_version = '2'`:
 
 - `input_fingerprint` resume mediante SHA-256 las fechas y las entradas
   declaradas que el motor ha inspeccionado en la fase, incluidos los valores
@@ -425,3 +425,21 @@ formato de los experimentos. Un nuevo commit, snapshot o entorno sigue
 pudiendo producir otro identificador de experimento aunque sus resultados
 predictivos coincidan. No se eliminan campos de evidencia ni se cambian las
 reglas de disponibilidad temporal.
+
+## Validación integral de la fase 2
+
+El piloto de 195 jornadas usa 90 días iniciales, 74 de validación y 31 de
+prueba diagnóstica en julio de 2023; no utiliza el bloque reservado de 2026.
+Los dos modelos constantes ejercitan el contrato, no constituyen una
+comparación de estrategias predictivas. En validación ambos puntuaron 73
+jornadas de 74; la reproducción tras reconstruir el dataset obtuvo el mismo
+ID de experimento. La ejecución estricta ejercita el caso de ausencia de
+muestras históricas elegibles, no el ajuste de un modelo estricto.
+
+En la máquina de desarrollo, las tres ejecuciones de 105 entradas del
+piloto pasaron de 34,396/40,901/35,550 s a 4,452/4,806/4,301 s
+(validación/prueba/repetición), aproximadamente 8 veces más rápidas.
+No se compararon copias idénticas de SQLite: la adquisición seguía en curso.
+Las pruebas de equivalencia controladas son independientes de esas medidas.
+El [protocolo de validación](validation.md) incluye comandos y criterios de
+cierre; los modelos propios y la evaluación predictiva quedan para la fase 3.

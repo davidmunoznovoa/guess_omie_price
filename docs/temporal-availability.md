@@ -28,7 +28,7 @@ available_at = published_at or retrieved_at
 
 | Fuente | Evidencia actual | Pendiente |
 | --- | --- | --- |
-| OMIE | Ficheros MARGINALPDBC con revisión numérica y fecha «Modificado» del catálogo, cuando se han reconciliado | Publicación de la versión exacta, revisiones posteriores y política de precio objetivo |
+| OMIE | Ficheros MARGINALPDBC con revisión numérica y fecha «Modificado» del catálogo, cuando se han reconciliado | Publicación de la versión exacta, interpretación de «Modificado» y alcance del catálogo de revisiones; selección del objetivo ya implementada |
 | ESIOS | Previsiones D+1 horarias; `values_updated_at` histórico observado en D−1 alrededor de 10:50 | Acreditar si el metadato identifica la versión difundida públicamente antes del corte |
 | MIBGAS | Día de entrega, sesión deducible para D+1/D+2/D+3, distinción apertura/referencia/último y captura local del Excel | Horarios efectivos de publicación por producto, revisión de versiones y disponibilidad histórica de cada campo |
 | Calendario | Reglas de calendario nacional generadas localmente | Acreditar las reglas históricas de festivos; el dataset ya registra versiones de dependencias y huella de las reglas horarias |
@@ -118,6 +118,20 @@ La etiqueta retrospectiva se selecciona por revisión numérica OMIE mayor conoc
 
 El calendario determinista se calcula en ambas políticas, pero la disponibilidad histórica de las reglas de festivos no está acreditada; consultar `calendar_metadata`. La cobertura de adquisición tampoco certifica elegibilidad temporal.
 
-Las particiones y el motor definen cortes temporales de entrenamiento, validación y prueba. Las transformaciones aprendidas deben ajustarse únicamente con datos de entrenamiento dentro de cada modelo. Queda pendiente el registro persistente de configuración, versiones de datos y dependencias, métricas y decisiones de imputación. No utilizar validación aleatoria que mezcle información futura con el entrenamiento.
+Las particiones y el motor definen cortes temporales de entrenamiento, validación y prueba. Las transformaciones aprendidas deben ajustarse únicamente con datos de entrenamiento dentro de cada modelo. El registro de experimentos conserva configuración, procedencia, resultados y huellas de entradas y etiquetas; las métricas se calculan sobre sus artefactos sin reentrenar. La imputación, selección de variables y demás transformaciones aprendidas son responsabilidad de los futuros modelos y deberán documentarse en su configuración. No utilizar validación aleatoria que mezcle información futura con el entrenamiento.
 
-La evaluación principal propuesta es el error absoluto medio en EUR/MWh, acompañado por RMSE, sesgo y comparación con baselines. Evitar MAPE como métrica principal por precios cero o negativos. GiscePool servirá como comparación prospectiva con participantes humanos si se dispone de sus apuestas y reglas.
+La evaluación implementada utiliza MAE en EUR/MWh, RMSE, sesgo, mediana, percentiles 90/95 y máximo del error absoluto, cobertura y comparación emparejada. No se calcula MAPE por precios cero o negativos. La comparación con baselines predictivos se abordará en la fase 3. GiscePool servirá como comparación prospectiva con participantes humanos si se dispone de sus apuestas y reglas.
+
+## Evidencia empírica de la auditoría preliminar
+
+En la copia parcial del 23/12/2026, 158 jornadas tenían todas las entradas
+obligatorias almacenadas; 155 eran elegibles por reconstrucción y ninguna
+por disponibilidad estricta. Dos fechas (02/04 y 08/05/2023) quedaron
+bloqueadas por las modificaciones de OMIE del 01/04 y 07/05, respectivamente.
+La tercera (24/02/2023) quedó bloqueada por la actualización ESIOS de los
+cuatro indicadores a las 16:27:42 del 23/02/2023, posterior al corte.
+En los 174 días ESIOS observados por indicador, 87 tenían actualización a
+las 10:50 y 86 a las 10:51, en D−1; solo uno era posterior al corte.
+Las horas observadas respaldan el margen de reconstrucción, pero no
+acreditan la publicación de la versión exacta. La auditoría y su repetición
+se describen en [validación](validation.md).
