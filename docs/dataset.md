@@ -32,7 +32,7 @@ evidencia, que puede producir JSON de gran tamaño. La selección no es una
 transacción global de lectura: construir el corpus definitivo sin
 importaciones concurrentes.
 
-## Columnas iniciales (versión 2)
+## Columnas iniciales (versión 3)
 
 El catálogo JSON identifica nombre, fuente, indicador, zona, unidad,
 desplazamiento de entrega respecto a D, agregación y obligatoriedad.
@@ -94,6 +94,69 @@ versiones de las etiquetas de entrenamiento según el corte de cada
 experimento, sin utilizar revisiones futuras. Las etiquetas retrospectivas
 pueden utilizarse para evaluar frente al resultado congelado en el snapshot.
 
+## Ingeniería de variables: mercado eléctrico (2.5.1)
+
+Activar el conjunto ampliado mediante `--market-features` (API:
+`include_market=True`). Sin esta opción se conservan las 21 columnas
+originales. La versión 3 del formato incorpora `delivery_offsets` (días
+naturales respecto a D) y `output_unit` para identificar las dependencias
+exactas y las unidades de las variables derivadas. `unit` sigue describiendo
+la unidad de la fuente; cuando `output_unit` es nulo coincide con ella.
+
+```bash
+guess-omie-price dataset --from 2023-02-01 --to 2023-02-28 \
+    --policy reconstructed --market-features --summary-only
+```
+
+Para cada zona (`omie_es_` y `omie_pt_`) se añaden 16 variables (32 en total):
+
+| Sufijo | Definición |
+| --- | --- |
+| `lag2`, `lag7` | Precio medio diario de D−2 y D−7 |
+| `rolling_mean_3d`, `rolling_mean_7d`, `rolling_mean_14d` | Media de los precios medios diarios de D−n a D−1 |
+| `rolling_std_3d`, `rolling_std_7d`, `rolling_std_14d` | Desviación típica poblacional de esos precios medios diarios |
+| `change_1d` | Precio medio D−1 menos D−2 |
+| `change_7d` | Precio medio D−1 menos D−8 (cambio en siete días) |
+| `lag1_min`, `lag1_max`, `lag1_range` | Mínimo, máximo y máximo menos mínimo de los periodos de D−1 |
+| `lag1_std` | Desviación típica poblacional de los precios por periodo de D−1 |
+| `lag1_negative_share`, `lag1_zero_share` | Fracción de periodos de D−1 con precio estrictamente negativo o igual a cero (0–1) |
+
+Cada media móvil da el mismo peso a cada jornada, independientemente de
+la duración real o resolución de los periodos. Las estadísticas
+intradiarias usan los 23/24/25 o 92/96/100 periodos reales de una jornada
+completa. Las fracciones son adimensionales; las demás variables se
+expresan en EUR/MWh. No se redondean los valores.
+
+Cada curva histórica se selecciona con el corte de la fila que se está
+construyendo y con el snapshot fijado para el experimento. No se calcula
+un `shift` de las etiquetas retrospectivas. Solo se reutilizan candidatos
+brutos de SQLite y objetos de evidencia inmutables dentro de la misma
+construcción; se reevalúa la elegibilidad en cada corte. La evidencia de
+cada variable derivada conserva todos los intervalos seleccionados de
+sus días dependientes. Sus contadores de calidad suman los intervalos
+esperados, presentes, inesperados y reconstruidos de dichos días.
+
+Si falta un día o un periodo esperado de cualquiera de sus dependencias,
+la variable afectada vale `null`. No se desplaza la ventana para saltarse
+huecos ni se agregan periodos parciales. Las 32 variables nuevas son
+opcionales en esta fase: no cambian la definición de `complete` ni
+obligan a descartar automáticamente los primeros días del histórico.
+Los modelos deberán declarar qué variables requieren. Para disponer de
+todas las ventanas desde la primera fecha hacen falta 14 jornadas de
+histórico anteriores a esa fecha, sin necesidad de incluirlas como filas
+del dataset exportado. En el corpus que comienza el 4 de enero de 2023,
+la primera fecha con 14 días anteriores potencialmente completos es el
+18 de enero de 2023.
+
+El conjunto ampliado contiene 53 columnas antes de las próximas etapas.
+Usar `--summary-only` para auditar ausencias y un rango corto con
+`--include-evidence` para inspeccionar revisiones y reglas de selección:
+la evidencia se repite por variable en el JSON y puede ocupar mucho espacio.
+La construcción definitiva sigue requiriendo detener las importaciones
+concurrentes. No se han seleccionado las variables por correlación ni se
+ha establecido su capacidad predictiva; esto corresponde al entrenamiento
+y la evaluación cronológicos.
+
 No se realizan aún imputaciones, escalado, cálculo de demanda residual,
-tendencias, variables de calendario ni selección de variables. Tampoco se
-mezclan los resultados estrictos y reconstruidos.
+variables de calendario ni selección de variables. Tampoco se mezclan los
+resultados estrictos y reconstruidos.

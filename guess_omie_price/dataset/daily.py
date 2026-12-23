@@ -5,10 +5,11 @@ from statistics import mean
 
 from guess_omie_price.dataset.availability import POLICIES, POLICY_VERSION, prediction_cutoff
 from guess_omie_price.dataset.selection import SelectedObservation, select_feature_versions
+from guess_omie_price.dataset import market
 from guess_omie_price.sources import esios, mibgas, omie
 from guess_omie_price.sources.base import Observation, as_utc
 
-DATASET_VERSION = '2'
+DATASET_VERSION = '3'
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,10 +22,12 @@ class FeatureSpec:
     delivery_offset: int
     aggregation: str
     required: bool
+    delivery_offsets: tuple[int, ...] | None = None
+    output_unit: str | None = None
 
 
-def feature_catalog() -> tuple[FeatureSpec, ...]:
-    """Stable initial columns; additional engineered features come later."""
+def feature_catalog(*, include_market=False) -> tuple[FeatureSpec, ...]:
+    """Stable base columns, optionally extended with market-derived inputs."""
     features = [
         FeatureSpec(f'omie_{zone.lower()}_lag1', omie.SOURCE, omie.INDICATOR,
                     zone, omie.UNIT, -1, 'mean', True)
@@ -48,6 +51,13 @@ def feature_catalog() -> tuple[FeatureSpec, ...]:
             name = f'{indicator}_lag1' if offset else indicator
             features.append(FeatureSpec(name, mibgas.SOURCE, indicator,
                                         mibgas.ZONE, mibgas.UNIT, offset, 'value', False))
+    if include_market:
+        for zone in ('ES', 'PT'):
+            for metric in market.METRICS:
+                features.append(FeatureSpec(
+                    f'omie_{zone.lower()}_{metric.suffix}', omie.SOURCE,
+                    omie.INDICATOR, zone, omie.UNIT, max(metric.offsets),
+                    metric.aggregation, False, metric.offsets, metric.unit))
     return tuple(features)
 
 
@@ -202,10 +212,15 @@ def _quality(rows, expected, *, nonnegative=False, reconstructed=()):
                    sum(key in valid for key in reconstructed))
 
 
-def _feature(store, spec, day, snapshot_at, policy, clock):
+def _feature(store, spec, day, snapshot_at, policy, clock, *, price_history=None):
     intervals = _intervals(spec, day)
-    selected = tuple(select_feature_versions(
-        store, spec.source, spec.indicator, spec.zone, spec.unit,
+    if price_history is not None and spec.source == omie.SOURCE:
+        select = price_history.select
+    else:
+        def select(*args, **kwargs):
+            return select_feature_versions(store, *args, **kwargs)
+    selected = tuple(select(
+        spec.source, spec.indicator, spec.zone, spec.unit,
         delivery_day=day, delivery_from=intervals[0][0], delivery_to=intervals[-1][1],
         snapshot_at=snapshot_at, policy=policy, clock=clock))
     rows = [s.observation for s in selected]
@@ -221,6 +236,29 @@ def _feature(store, spec, day, snapshot_at, policy, clock):
         else:
             value = rows[0].value
     return FeatureValue(value, quality, selected)
+
+
+def _market_features(store, features, day, snapshot, policy, clock, price_history):
+    for zone in ('ES', 'PT'):
+        prefix = f'omie_{zone.lower()}'
+        daily = {-1: features[f'{prefix}_lag1']}
+        # Every historical curve is selected at this row's cutoff, not its
+        # original prediction cutoff and never from retrospective labels.
+        for offset in range(-market.LOOKBACK_DAYS, -1):
+            spec = FeatureSpec('', omie.SOURCE, omie.INDICATOR, zone, omie.UNIT,
+                               offset, 'mean', False)
+            daily[offset] = _feature(store, spec, day, snapshot, policy, clock,
+                                     price_history=price_history)
+        curves = {offset: tuple(s.observation.value for s in feature.selected)
+                  if feature.quality.complete else ()
+                  for offset, feature in daily.items()}
+        for metric in market.METRICS:
+            dependencies = [daily[offset] for offset in metric.offsets]
+            quality = Quality(*(sum(getattr(f.quality, attr) for f in dependencies)
+                                for attr in ('expected', 'present', 'unexpected', 'reconstructed')))
+            value = market.calculate(metric, curves) if quality.complete else None
+            evidence = tuple(s for f in dependencies for s in f.selected)
+            features[f'{prefix}_{metric.suffix}'] = FeatureValue(value, quality, evidence)
 
 
 def _target(store, day, snapshot_at):
@@ -242,7 +280,8 @@ def _target(store, day, snapshot_at):
 
 
 def build_daily_dataset(store, start: date, end: date, *, snapshot_at: datetime,
-                        policy: str = 'strict', clock: time = time(12, 35)) -> DailyDataset:
+                        policy: str = 'strict', clock: time = time(12, 35),
+                        include_market: bool = False) -> DailyDataset:
     """One row per requested day, including incomplete days without imputation.
 
     Complete means required inputs and retrospective label exist. It does not
@@ -256,11 +295,16 @@ def build_daily_dataset(store, start: date, end: date, *, snapshot_at: datetime,
         raise ValueError('Start date must not follow end date')
     if snapshot < prediction_cutoff(end, clock):
         raise ValueError('Snapshot cannot precede the last prediction cutoff')
-    catalog = feature_catalog()
+    base_catalog = feature_catalog()
+    catalog = feature_catalog(include_market=include_market)
+    history = market.PriceHistory(store) if include_market else None
     rows = []
     for day in omie.delivery_dates(start, end):
-        features = {spec.name: _feature(store, spec, day, snapshot, policy, clock)
-                    for spec in catalog}
+        features = {spec.name: _feature(store, spec, day, snapshot, policy, clock,
+                                        price_history=history)
+                    for spec in base_catalog}
+        if include_market:
+            _market_features(store, features, day, snapshot, policy, clock, history)
         required = tuple(spec.name for spec in catalog
                          if spec.required and features[spec.name].value is None)
         optional = tuple(spec.name for spec in catalog

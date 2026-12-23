@@ -91,6 +91,8 @@ def main(argv=None):
                          help='Timezone-aware ISO timestamp (default: current UTC time)')
     dataset.add_argument('--cutoff', type=local_time.fromisoformat, default=local_time(12, 35),
                          help='Local prediction time on D-1 (default: 12:35)')
+    dataset.add_argument('--market-features', action='store_true',
+                         help='Include optional historical electricity-market features')
     detail = dataset.add_mutually_exclusive_group()
     detail.add_argument('--summary-only', action='store_true')
     detail.add_argument('--include-evidence', action='store_true')
@@ -140,7 +142,7 @@ def main(argv=None):
                 result = build_daily_dataset(
                     store, args.start, args.end, policy=args.policy,
                     snapshot_at=args.snapshot_at if args.snapshot_at is not None else datetime.now(UTC),
-                    clock=args.cutoff)
+                    clock=args.cutoff, include_market=args.market_features)
                 print(json.dumps(result.to_dict(summary_only=args.summary_only,
                                                 include_evidence=args.include_evidence), indent=2))
             else:
