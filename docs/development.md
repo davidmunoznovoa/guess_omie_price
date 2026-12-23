@@ -11,7 +11,7 @@ mamba spec/unit
 
 El proyecto declara Python >=3.13 y la CI prueba 3.13. Se utiliza Mamba 0.11.3. La CI (`.github/workflows/python3.13-app.yml`) se ejecuta en pushes a `master` y pull requests hacia `master`; instala dependencias, ejecuta la suite unitaria y comprueba `--version`, `init` y `status` con una base temporal.
 
-La fase 1 se cerró con 41 ejemplos sin errores; la fase 2, hasta el bloque 2.6.1, cuenta con 131 ejemplos superados localmente en Python 3.13 y Mamba; el motor añade pruebas con modelos sintéticos y SQLite temporal. Este recuento no implica cobertura de todo el histórico ni validación del backtesting. La advertencia HTTP de timeout puede aparecer en la prueba que simula ese fallo. No supone por sí misma un fallo de la suite. No se afirma que la cobertura sea completa.
+La fase 1 se cerró con 41 ejemplos sin errores; la fase 2, hasta el bloque 2.6.2, cuenta con 145 ejemplos superados localmente en Python 3.13 y Mamba; el registro añade pruebas con modelos sintéticos, SQLite y directorios temporales. Este recuento no implica cobertura de todo el histórico ni validación del backtesting. La advertencia HTTP de timeout puede aparecer en la prueba que simula ese fallo. No supone por sí misma un fallo de la suite. No se afirma que la cobertura sea completa.
 
 ## Pruebas y fixtures
 
@@ -32,6 +32,7 @@ La fase 1 se cerró con 41 ejemplos sin errores; la fase 2, hasta el bloque 2.6.
 | `seasonality_spec.py` | Calendario, ciclos y metadatos |
 | `splits_spec.py` | Ventanas temporales, gap, holdout, cambios de hora y CLI sin SQLite |
 | `backtesting_engine_spec.py` | Contrato de modelos, etiquetas elegibles, revisiones, aislamiento, ausencias, prueba reservada y errores |
+| `experiment_registry_spec.py` | Identidad, deduplicación, integridad, huellas, separación de fases, fallos y CLI sin SQLite |
 
 Las fixtures OMIE y ESIOS reproducen las respuestas reales de las fuentes, incluyendo cambios de hora. Los tests MIBGAS construyen libros representativos en memoria. Las pruebas unitarias no requieren tokens ni red. Los tests originales en `spec/integration/` son pruebas de red heredadas, no una suite de integración v2; no se ejecutan en CI y pueden fallar por cambios de formatos. La documentación original se mantiene en `legacy-v1.md`.
 
@@ -43,7 +44,7 @@ Al añadir una fuente: implementar `DataSource`, reutilizar `HttpClient`, valida
 - Versionar fixtures pequeñas solo tras verificar condiciones de redistribución, atribución y ausencia de credenciales. Los datos públicos no son necesariamente datos con licencia de redistribución libre.
 - No versionar `data/`, `.venv/`, `.env` ni bases locales o Excel completos. Si se usan rutas personalizadas, comprobar que tampoco se añadan al repositorio.
 - Usar `ESIOS_TOKEN` como variable de entorno; no imprimirlo ni introducirlo en URLs. Evitar compartir trazas de depuración sin revisarlas.
-- Registrar versiones de Python y dependencias en experimentos; los rangos de `pyproject.toml` no son un lockfile reproducible.
+- Registrar versiones de Python y dependencias en experimentos; los rangos de `pyproject.toml` no son un lockfile reproducible. Utilizar el registro local y declarar commit, estado del árbol, parámetros y semilla. Conservar código y una copia coherente de SQLite; no versionar artefactos con datos externos o secretos.
 
 ## Validación del corpus experimental
 

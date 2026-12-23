@@ -9,6 +9,8 @@ from datetime import UTC, date, datetime, time as local_time
 from importlib.metadata import version
 from pathlib import Path
 
+from guess_omie_price.backtesting.registry import DEFAULT_DIRECTORY, ExperimentRegistry
+from guess_omie_price.backtesting.engine import PHASES
 from guess_omie_price.backtesting.splits import STRATEGIES, build_split_plan
 from guess_omie_price.dataset.availability import POLICIES
 from guess_omie_price.dataset.coverage import coverage_report
@@ -115,6 +117,13 @@ def main(argv=None):
                         help='Calendar days excluded between training and evaluation')
     splits.add_argument('--cutoff', type=local_time.fromisoformat, default=local_time(12, 35),
                         help='Local prediction time on D-1 (default: 12:35)')
+    experiments = commands.add_parser('experiments', help='Inspect registered backtesting experiments')
+    experiments.add_argument('--directory', type=Path, default=DEFAULT_DIRECTORY)
+    experiment_commands = experiments.add_subparsers(dest='experiment_command', required=True)
+    experiment_list = experiment_commands.add_parser('list', help='List experiment summaries')
+    experiment_list.add_argument('--phase', choices=PHASES)
+    experiment_show = experiment_commands.add_parser('show', help='Read and verify a full experiment artifact')
+    experiment_show.add_argument('experiment_id')
     fetch = commands.add_parser('fetch', help='Download delivery dates inclusive')
     fetch.add_argument('source', choices=['omie', 'esios', 'mibgas'])
     fetch.add_argument('--from', dest='start', type=date.fromisoformat, required=True)
@@ -141,6 +150,11 @@ def main(argv=None):
                 validation_days=args.validation_days, gap_days=args.gap_days,
                 clock=args.cutoff)
             print(json.dumps(result.to_dict(), indent=2))
+        elif args.command == 'experiments':
+            registry = ExperimentRegistry(args.directory)
+            result = (registry.list(phase=args.phase) if args.experiment_command == 'list'
+                      else registry.get(args.experiment_id))
+            print(json.dumps(result, indent=2))
         elif args.command == 'init':
             store.initialize()
             print(f'Database initialized: {store.path}')

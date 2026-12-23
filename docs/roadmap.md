@@ -21,11 +21,11 @@ Plan incremental del motor experimental `guess_omie_price`. Las numeraciones son
 | 2.3 — Cobertura, calidad y consistencia | Implementada y validada con muestras reales |
 | 2.4 — Dataset diario | Implementado (formato v5) |
 | 2.5 — Ingeniería de variables | Completada: 105 entradas candidatas (21 base + 84 derivadas) |
-| 2.6 — Backtesting cronológico | En curso: planificación (2.6.1) y motor (2.6.2) implementados; registro pendiente |
+| 2.6 — Backtesting cronológico | Implementada: planificación (2.6.1), motor (2.6.2) y registro (2.6.3); registro pendiente de validación local |
 | 2.7 — Métricas de evaluación | Pendiente |
 | 2.8 — Documentación y validación final | Actualización intermedia; cierre pendiente |
 
-La etapa 2.6 dispone del plan de particiones expansivas/deslizantes con prueba reservada y un motor independiente de los modelos. Falta un registro reproducible de experimentos. Véase [backtesting cronológico](backtesting.md). El motor selecciona las etiquetas de entrenamiento según el corte de entrenamiento, sin reutilizar revisiones futuras del resultado retrospectivo; la validación utiliza etiquetas elegibles antes del ajuste final. Las transformaciones aprendidas, imputaciones y selección de variables se ajustarán exclusivamente con datos de entrenamiento. Las métricas se implementarán antes de los primeros modelos; no se atribuye todavía utilidad predictiva a las 105 entradas.
+La etapa 2.6 dispone del plan de particiones expansivas/deslizantes con prueba reservada y un motor independiente de los modelos. El registro local conserva configuraciones, resultados y huellas de los datos utilizados. Véase [backtesting cronológico](backtesting.md). El motor selecciona las etiquetas de entrenamiento según el corte de entrenamiento, sin reutilizar revisiones futuras del resultado retrospectivo; la validación utiliza etiquetas elegibles antes del ajuste final. Las transformaciones aprendidas, imputaciones y selección de variables se ajustarán exclusivamente con datos de entrenamiento. Las métricas se implementarán antes de los primeros modelos; no se atribuye todavía utilidad predictiva a las 105 entradas.
 
 Objetivo de versión de la fase: `2.0.0.dev2`, sin release pública. La fase 3 introducirá las primeras predicciones y comparaciones con baselines.
 

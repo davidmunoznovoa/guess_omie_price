@@ -81,7 +81,7 @@ en tiempo real. Antes de ajustar cada modelo, el motor aplica este protocolo:
 El plan no certifica por sí mismo la disponibilidad estricta o reconstruida,
 ni la reproducibilidad completa: deberán registrarse snapshot, política,
 catálogo de variables, código y configuración del experimento en etapas
-posteriores. Los resultados estrictos y reconstruidos no se mezclarán.
+el registro de experimentos. Los resultados estrictos y reconstruidos no se mezclarán.
 
 ### Ejemplo de planificación del corpus 2023–2026
 
@@ -116,7 +116,8 @@ rango operativo. El comando `splits` no genera modelos, predicciones ni métrica
 La API Python `backtesting.engine.run_backtest` ejecuta un `SplitPlan` con
 un `DailyDataset` construido desde la misma SQLite, una especificación de
 entradas y una fábrica de modelos. El formato del resultado en memoria se
-identifica mediante `engine_version = '1'`. No se añade un comando de
+identifica mediante `engine_version = '2'` (huellas de evidencia añadidas
+en 2.6.3). No se añade un comando de
 backtesting hasta disponer de modelos registrados; `splits` sigue siendo
 la herramienta de planificación sin SQLite.
 
@@ -204,8 +205,108 @@ modelo y las predicciones no numéricas o no finitas interrumpen la ejecución.
 
 El resultado incluye especificación y catálogo de entradas, plan, política,
 snapshot, metadatos de calendario y versiones de formatos. Es serializable
-a JSON, pero aún no es un registro persistente de experimentos ni incluye
-métricas o evidencia completa de todas las versiones utilizadas. Se debe
-utilizar la misma base sin importaciones concurrentes durante construcción y
-evaluación. El registro reproducible (2.6.3) y las métricas (2.7) completarán
-esta infraestructura; los primeros modelos propios llegarán en la fase 3.
+a JSON y puede persistirse mediante el registro (2.6.3); no contiene todavía
+métricas ni todas las observaciones originales. Se debe utilizar la misma
+base sin importaciones concurrentes durante construcción y evaluación. Las
+métricas (2.7) completarán esta infraestructura; los primeros modelos propios
+llegarán en la fase 3.
+
+## 2.6.3 — Registro de experimentos y reproducibilidad
+
+`backtesting.registry.run_experiment` envuelve al motor sin cambiar su
+protocolo de entrenamiento, predicción, exclusión o selección temporal. La
+fase por defecto sigue siendo `validation`. Una ejecución completada (incluso
+si algún fold no dispone de suficientes muestras) se registra en un fichero
+JSON local; si el modelo falla no se publica ningún artefacto parcial.
+
+```python
+from guess_omie_price.backtesting.registry import ExperimentRegistry, run_experiment
+
+# store, data, plan, spec y my_factory: los del ejemplo anterior.
+# Los parámetros y la semilla deben corresponder a lo que aplica my_factory.
+registry = ExperimentRegistry('data/experiments')
+artifact = run_experiment(
+    store, data, plan, spec, my_factory,
+    registry=registry,
+    model_version='1',
+    parameters={},
+    code_revision='IDENTIFICADOR_DEL_COMMIT',  # git rev-parse HEAD
+    code_dirty=False,                         # comprobar git status antes
+    random_seed=42,
+    extra_packages=(),                        # p. ej., ('scikit-learn',)
+)
+print(artifact['experiment_id'])
+```
+
+La fábrica se configura en el código del llamador. El registro no fija
+semillas globales ni inspecciona el código: `model_version`, `parameters`,
+`code_revision`, `code_dirty` y `random_seed` son declaraciones del llamador.
+`parameters` debe ser un objeto JSON con claves de texto y números finitos.
+No incluir credenciales, rutas sensibles ni otros secretos. Para reproducir
+un experimento, conservar el commit exacto y el código de la fábrica, y
+preferir un árbol de trabajo limpio; si está modificado, conservar el diff.
+Se registran automáticamente Python, implementación, sistema y arquitectura,
+las versiones instaladas del paquete y sus dependencias directas, así como
+los paquetes adicionales declarados (ausencias como `null`). No es un
+lockfile ni un inventario completo de dependencias transitivas o del hardware.
+
+### Identidad, integridad y alcance
+
+El artefacto tiene un `experiment_id` (SHA-256 del `payload`), un `created_at`
+UTC de primera inscripción y un `payload` con `registry_version = '1'`,
+`configuration_sha256`, `provenance` y `result`. La huella de configuración
+identifica protocolo, modelo, parámetros, versiones, snapshot, fase y demás
+metadatos, sin resultados por fold ni huella de entradas. El identificador de
+experimento incluye además todos los resultados y huellas de evidencia. Se
+usa JSON canónico (claves ordenadas, UTF-8, sin espacios de separación y sin
+NaN/Inf). El timestamp de inscripción queda fuera de ambas huellas.
+
+El formato del resultado del motor pasa a `engine_version = '2'`:
+
+- `input_fingerprint` resume mediante SHA-256 las fechas y las entradas
+  declaradas que el motor ha inspeccionado en la fase, incluidos los valores
+  ausentes, su calidad, las observaciones seleccionadas y evidencia temporal.
+  No incluye etiquetas retrospectivas ni características ajenas al modelo.
+- `evidence_sha256` identifica las observaciones y decisiones temporales de
+  cada etiqueta consultada al ajuste (incluidas las incompletas), o las
+  observaciones de la etiqueta retrospectiva para la prueba.
+- La validación no incorpora datos de entrada ni etiquetas del bloque de
+  prueba a las huellas; conserva solamente el plan y sus fechas reservadas.
+  Las etiquetas de validación mantienen la selección al corte de ajuste final.
+
+Dos ejecuciones con idéntico contenido y configuración tienen el mismo ID;
+se conserva el primer artefacto. Una configuración igual con otros datos o
+resultados puede generar IDs distintos. Una huella identifica contenido, no
+acredita la publicación histórica de los datos ni la autenticidad del autor.
+Las huellas tampoco permiten recuperar las observaciones originales: para
+repetir el experimento hay que conservar SQLite y sus versiones, el snapshot,
+el código y el entorno. El snapshot no es una copia inmutable de la base ni
+una transacción global: detener adquisiciones concurrentes y conservar una
+copia coherente de SQLite para experimentos relevantes. No se guardan pesos de
+modelos, bytes originales de proveedores ni fallos de ejecución en el registro.
+La reproducibilidad numérica dependerá también de cada algoritmo y su entorno.
+
+### Almacenamiento y consulta
+
+Por defecto se utiliza `data/experiments/<experiment_id>.json`, fuera del
+código versionado. Los artefactos se escriben primero en un fichero temporal
+en el mismo directorio y se publican atómicamente mediante un enlace duro,
+sin sobrescribir otros artefactos; el sistema de ficheros debe admitirlo.
+La lectura verifica la huella del contenido y la versión de registro; no es
+una firma digital. El timestamp de primera inscripción no está firmado ni
+cubierto por la huella. No se necesita SQLite para listar o consultar:
+
+```bash
+guess-omie-price experiments list
+guess-omie-price experiments list --phase validation
+guess-omie-price experiments show <experiment_id>
+guess-omie-price experiments --directory /ruta/local/experiments list
+```
+
+`show` exige el identificador completo. `list` proporciona resúmenes de cada
+artefacto verificado (fase, política, modelo, fecha, folds y cobertura);
+los artefactos dañados provocan un error, no se ocultan. Consultar resultados
+de prueba únicamente después de fijar el protocolo y el modelo final: el
+registro no es un sistema de permisos. No hay un comando para entrenar modelos
+hasta la fase 3. Las métricas se incorporarán en 2.7 sobre los resultados ya
+registrados, sin necesidad de reentrenar para calcularlas.

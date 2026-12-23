@@ -7,6 +7,7 @@ from numbers import Real
 from types import MappingProxyType
 from weakref import ref
 
+from guess_omie_price.backtesting.fingerprints import fingerprint
 from guess_omie_price.backtesting.model import InputSample, ModelSpec, TrainingSample
 from guess_omie_price.backtesting.splits import build_split_plan
 from guess_omie_price.dataset.availability import POLICIES, POLICY_VERSION, prediction_cutoff
@@ -15,7 +16,7 @@ from guess_omie_price.dataset.selection import select_feature_versions
 from guess_omie_price.sources import omie
 from guess_omie_price.sources.base import as_utc
 
-ENGINE_VERSION = '1'
+ENGINE_VERSION = '2'
 PHASES = ('validation', 'test')
 
 
@@ -84,6 +85,9 @@ class _Labels:
         self.dataset = dataset
         # Cache raw candidates only. A later fold must reconsider availability.
         self.versions = lru_cache(maxsize=2048)(store.versions)
+        # Repeated labels across expanding folds often select identical evidence.
+        self.evidence_digest = lru_cache(maxsize=2048)(
+            lambda selected: fingerprint([asdict(item) for item in selected]))
 
     def at(self, day, fold):
         intervals = omie.delivery_intervals(day)
@@ -100,7 +104,8 @@ class _Labels:
                 'periods': len(rows), 'expected_periods': len(intervals),
                 'revisions': _revisions(rows),
                 'reconstructed_periods': sum(item.availability.reconstructed for item in selected),
-                'latest_effective_at': effective.isoformat() if effective else None}
+                'latest_effective_at': effective.isoformat() if effective else None,
+                'evidence_sha256': self.evidence_digest(tuple(selected))}
 
 
 def _revisions(rows):
@@ -111,7 +116,8 @@ def _retrospective(row):
     return {'value': row.target.value, 'basis': 'snapshot', 'cutoff': None,
             'periods': len(row.target.observations), 'expected_periods': row.target.quality.expected,
             'revisions': _revisions(row.target.observations),
-            'reconstructed_periods': 0, 'latest_effective_at': None}
+            'reconstructed_periods': 0, 'latest_effective_at': None,
+            'evidence_sha256': fingerprint([asdict(obs) for obs in row.target.observations])}
 
 
 def _excluded(day, reason, **details):
@@ -134,9 +140,19 @@ def run_backtest(store, dataset, plan, spec: ModelSpec, model_factory, *, phase=
     folds = plan.validation if phase == 'validation' else (plan.test,)
     results = []
 
+    input_digests = {}
+
     @lru_cache(maxsize=None)
     def inputs_for(day):
-        return _inputs(rows[day], spec, dataset)
+        row = rows[day]
+        inputs = _inputs(row, spec, dataset)
+        # Fingerprint only the declared features of rows actually inspected
+        # in this phase, including missing inputs. No retrospective targets.
+        input_digests[day.isoformat()] = fingerprint({
+            'date': day, 'cutoff': row.cutoff,
+            'features': {name: asdict(row.features[name]) for name in spec.features},
+        })
+        return inputs
 
     models = []  # Track surviving identities without retaining fitted models unnecessarily.
     for fold in folds:
@@ -201,4 +217,7 @@ def run_backtest(store, dataset, plan, spec: ModelSpec, model_factory, *, phase=
                                 for name in spec.features],
             'evaluation_label_basis': 'final_fit_cutoff' if phase == 'validation' else 'snapshot',
             'calendar_metadata': dataset.calendar_metadata,
+            'input_fingerprint': {'sha256': fingerprint(input_digests),
+                                  'days': len(input_digests),
+                                  'scope': 'inspected_declared_features_and_evidence'},
             'folds': results}
