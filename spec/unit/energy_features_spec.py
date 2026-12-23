@@ -197,7 +197,7 @@ with description('Energy fundamentals feature engineering'):
             with patch('guess_omie_price.cli.version', return_value='2.0.0.dev1'), redirect_stdout(output):
                 assert main(args) == 0
             payload = json.loads(output.getvalue())
-            assert payload['dataset_version'] == '4'
+            assert payload['dataset_version'] == '5'
             specs = {s['name']: s for s in payload['feature_catalog']}
             assert specs['esios_residual_ramp_up']['output_unit'] == 'MW/h'
             assert specs['esios_residual_ramp_up']['dependencies'] == [

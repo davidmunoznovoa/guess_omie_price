@@ -242,7 +242,72 @@ modifica la definición de `complete` ni se descartan filas por ausencias
 opcionales. La primera entrega con retardos gasistas de siete días en
 un corpus iniciado el 4 de enero es el 11 de enero, si están disponibles.
 
-No se realizan imputaciones, escalado, variables de calendario ni selección
-de variables por su capacidad predictiva. No se mezclan resultados
+Este bloque no realiza imputaciones, escalado, generación de variables de
+calendario ni selección de variables por su capacidad predictiva. No se mezclan resultados
 estrictos y reconstruidos. La evaluación cronológica deberá establecer
 la utilidad real de cada grupo de variables.
+
+## Ingeniería de variables: calendario y estacionalidad (2.5.3)
+
+Activar con `--calendar-features` (API: `include_calendar=True`), de forma
+independiente de los otros dos grupos. Se añaden 19 columnas opcionales:
+cinco comunes, cinco por país y cuatro codificaciones cíclicas. Los tres
+grupos activados producen 105 variables predictivas. El formato del dataset
+pasa a la versión 5; la política de disponibilidad continúa en la versión 2.
+
+```bash
+guess-omie-price dataset --from 2023-02-01 --to 2023-02-28 \
+    --policy reconstructed --market-features --energy-features \
+    --calendar-features --summary-only
+```
+
+Se reutiliza `sources/calendar.py` y se calcula todo para la fecha local de
+entrega D (no para el día D−1 en que se predice). Las variables comunes se
+expresan una sola vez; la duración corresponde a Europe/Madrid para las dos
+zonas del mercado. Los festivos son nacionales, sin ponderaciones autonómicas,
+municipales o regionales.
+
+| Variable | Definición |
+| --- | --- |
+| `calendar_day_of_week` | Lunes=0, domingo=6 |
+| `calendar_day_of_year` | 1–365/366 |
+| `calendar_month` | 1–12 |
+| `calendar_is_weekend` | Sábado o domingo (0/1) |
+| `calendar_day_duration_hours` | Duración real de D (23/24/25 h) |
+| `calendar_{es,pt}_is_holiday` | Festivo nacional (0/1) |
+| `calendar_{es,pt}_is_working_day` | No es fin de semana ni festivo (0/1) |
+| `calendar_{es,pt}_is_before_holiday` | D+1 es festivo (0/1) |
+| `calendar_{es,pt}_is_after_holiday` | D−1 es festivo (0/1) |
+| `calendar_{es,pt}_is_bridge_day` | Laborable entre dos días no laborables (0/1) |
+| `calendar_week_sin`, `calendar_week_cos` | Seno/coseno de 2π × día de semana / 7 |
+| `calendar_year_sin`, `calendar_year_cos` | Seno/coseno de 2π × (día del año − 1) / días del año |
+
+Los ciclos semanal y anual conservan sus dos componentes, sin redondeo.
+La fase anual comienza en cero el 1 de enero y utiliza 365 o 366 días según
+el año. Se mantienen también los campos discretos para que los futuros
+modelos puedan comparar ambas representaciones.
+
+### Disponibilidad y reproducibilidad
+
+La fuente `CALENDAR` es local y determinista; no se guarda en SQLite ni se
+somete a la selección de versiones de las observaciones. Su calidad tiene
+cero intervalos esperados, presentes, inesperados y reconstruidos; la
+lista de evidencia está vacía porque no hay observaciones asociadas. No
+se altera `complete`, ni se marcan filas reconstruidas exclusivamente por
+contener estas variables. Los valores son iguales en ambas políticas.
+
+Esto **no** demuestra que el calendario de festivos instalado reproduzca
+exactamente el conocido en cada fecha histórica: cambios legales y reglas
+excepcionales pueden introducir diferencias. El objeto `calendar_metadata`
+identifica esta limitación (`historical_holiday_availability_verified: false`),
+los países, el ámbito nacional, las versiones instaladas de `holidays` y
+`tzdata` (si existe), y la huella SHA-256 del fichero de reglas Europe/Madrid
+localizado mediante el orden de búsqueda habitual de ZoneInfo. No se
+presenta ese hash como prueba de disponibilidad histórica. Conservar el
+entorno y el JSON resultante si se necesita reproducir un experimento.
+
+Las reglas se calculan a partir de D, incluso cuando incluyen información
+calendárica sobre D+1. No se utilizan resultados del mercado ni previsiones
+posteriores al corte. La disponibilidad histórica de festivos deberá
+verificarse por separado si se pretende certificar un backtest estricto.
+No se imputan variables ni se seleccionan por correlación con la etiqueta.

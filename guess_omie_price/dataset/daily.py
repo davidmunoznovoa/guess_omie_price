@@ -5,11 +5,11 @@ from statistics import mean
 
 from guess_omie_price.dataset.availability import POLICIES, POLICY_VERSION, prediction_cutoff
 from guess_omie_price.dataset.selection import SelectedObservation, select_feature_versions
-from guess_omie_price.dataset import energy, market
+from guess_omie_price.dataset import energy, market, seasonality
 from guess_omie_price.sources import esios, mibgas, omie
 from guess_omie_price.sources.base import Observation, as_utc
 
-DATASET_VERSION = '4'
+DATASET_VERSION = '5'
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,8 +27,8 @@ class FeatureSpec:
     dependencies: tuple[energy.Dependency, ...] | None = None
 
 
-def feature_catalog(*, include_market=False, include_energy=False) -> tuple[FeatureSpec, ...]:
-    """Stable base columns, optionally extended with market and energy inputs."""
+def feature_catalog(*, include_market=False, include_energy=False, include_calendar=False) -> tuple[FeatureSpec, ...]:
+    """Stable base columns, optionally extended with market, energy and calendar inputs."""
     features = [
         FeatureSpec(f'omie_{zone.lower()}_lag1', omie.SOURCE, omie.INDICATOR,
                     zone, omie.UNIT, -1, 'mean', True)
@@ -67,6 +67,10 @@ def feature_catalog(*, include_market=False, include_energy=False) -> tuple[Feat
                 metric.name, metric.source, metric.dependencies[0].indicator,
                 source.ZONE, source.UNIT, max(offsets), metric.operation, False,
                 offsets, metric.unit, metric.dependencies))
+    if include_calendar:
+        for metric in seasonality.METRICS:
+            features.append(FeatureSpec(metric.name, seasonality.SOURCE, metric.indicator,
+                                        metric.zone, metric.unit, 0, metric.operation, False))
     return tuple(features)
 
 
@@ -163,6 +167,7 @@ class DailyDataset:
     policy: str
     catalog: tuple[FeatureSpec, ...]
     rows: tuple[DailyRow, ...]
+    calendar_metadata: dict | None = None
 
     def summary(self):
         return {
@@ -194,6 +199,8 @@ class DailyDataset:
             'feature_catalog': [asdict(spec) for spec in self.catalog],
             'summary': self.summary(),
         }
+        if self.calendar_metadata is not None:
+            result['calendar_metadata'] = self.calendar_metadata
         if not summary_only:
             result['rows'] = [row.to_dict(include_evidence=include_evidence) for row in self.rows]
         return result
@@ -318,7 +325,8 @@ def _target(store, day, snapshot_at):
 def build_daily_dataset(store, start: date, end: date, *, snapshot_at: datetime,
                         policy: str = 'strict', clock: time = time(12, 35),
                         include_market: bool = False,
-                        include_energy: bool = False) -> DailyDataset:
+                        include_energy: bool = False,
+                        include_calendar: bool = False) -> DailyDataset:
     """One row per requested day, including incomplete days without imputation.
 
     Complete means required inputs and retrospective label exist. It does not
@@ -333,7 +341,9 @@ def build_daily_dataset(store, start: date, end: date, *, snapshot_at: datetime,
     if snapshot < prediction_cutoff(end, clock):
         raise ValueError('Snapshot cannot precede the last prediction cutoff')
     base_catalog = feature_catalog()
-    catalog = feature_catalog(include_market=include_market, include_energy=include_energy)
+    catalog = feature_catalog(include_market=include_market, include_energy=include_energy,
+                              include_calendar=include_calendar)
+    calendar_metadata = seasonality.metadata() if include_calendar else None
     history = market.PriceHistory(store) if include_market else None
     gas_history = energy.GasHistory(store) if include_energy else None
     rows = []
@@ -347,10 +357,15 @@ def build_daily_dataset(store, start: date, end: date, *, snapshot_at: datetime,
             _market_features(store, features, day, snapshot, policy, clock, history)
         if include_energy:
             _energy_features(features, base_catalog, day, snapshot, policy, clock, gas_history)
+        if include_calendar:
+            # No source observations exist for deterministic calendar variables.
+            features.update({name: FeatureValue(value, Quality(0, 0, 0), ())
+                             for name, value in seasonality.calculate(day).items()})
         required = tuple(spec.name for spec in catalog
                          if spec.required and features[spec.name].value is None)
         optional = tuple(spec.name for spec in catalog
                          if not spec.required and features[spec.name].value is None)
         rows.append(DailyRow(day, prediction_cutoff(day, clock), features,
                              _target(store, day, snapshot), required, optional))
-    return DailyDataset(start, end, snapshot, clock, policy, catalog, tuple(rows))
+    return DailyDataset(start, end, snapshot, clock, policy, catalog, tuple(rows),
+                        calendar_metadata)
