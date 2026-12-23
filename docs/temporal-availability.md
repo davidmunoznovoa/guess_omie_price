@@ -51,7 +51,7 @@ Para una entrega el 23/12/2026 y una predicción el 22/12/2026 a las 12:35 local
 | Reconstructed backtesting | Disponibilidad reconstruida con reglas explícitas por fuente, producto y versión; resultados identificados como reconstruidos |
 | Live forecasting | Capturas y predicción registradas antes del corte, evaluación después del resultado |
 
-En la reconstrucción debe conservarse el origen de la evidencia, la regla aplicada y su grado de certeza. No se sustituirá la política estricta silenciosamente. Los resultados de distintas modalidades deben presentarse por separado. Las reglas iniciales se implementan en `guess_omie_price.dataset.availability` (`POLICY_VERSION = '2'`). Se devuelven el instante efectivo, el identificador de regla y un indicador de reconstrucción; las decisiones no modifican las observaciones originales. La selección de versiones y su incorporación al [dataset diario](dataset.md) están implementadas; el motor de backtesting sigue pendiente.
+En la reconstrucción debe conservarse el origen de la evidencia, la regla aplicada y su grado de certeza. No se sustituirá la política estricta silenciosamente. Los resultados de distintas modalidades deben presentarse por separado. Las reglas iniciales se implementan en `guess_omie_price.dataset.availability` (`POLICY_VERSION = '2'`). Se devuelven el instante efectivo, el identificador de regla y un indicador de reconstrucción; las decisiones no modifican las observaciones originales. La selección de versiones y su incorporación al [dataset diario](dataset.md) están implementadas; el [motor de backtesting](backtesting.md) reutiliza estas políticas para seleccionar las etiquetas elegibles al ajuste.
 
 ## Reglas de reconstrucción (v2)
 
@@ -112,12 +112,12 @@ de cada fila, no las etiquetas retrospectivas.
 El snapshot limita las capturas elegibles, pero no sustituye una transacción
 de lectura global: construir el dataset definitivo sin importaciones concurrentes.
 
-## Requisitos pendientes para el backtesting (etapas 2.6 y 2.7)
+## Disponibilidad de etiquetas y evaluación (etapas 2.6 y 2.7)
 
-La etiqueta retrospectiva se selecciona por revisión numérica OMIE mayor conocida en el snapshot, y no está limitada por el corte de predicción de su propia fila. Debe seleccionarse de nuevo la versión de cada etiqueta de entrenamiento que fuera elegible al corte de entrenamiento de la partición; una etiqueta retrospectiva completa no garantiza esa disponibilidad. El resultado retrospectivo congelado puede utilizarse para evaluar predicciones fuera de muestra.
+La etiqueta retrospectiva se selecciona por revisión numérica OMIE mayor conocida en el snapshot, y no está limitada por el corte de predicción de su propia fila. El motor selecciona de nuevo la versión de cada etiqueta de entrenamiento elegible al corte de ajuste de la partición, con la misma política y snapshot que las entradas. Una etiqueta retrospectiva completa no garantiza esa disponibilidad. Los resultados de validación se seleccionan al corte de ajuste final para evitar que una revisión posterior guíe la elección de modelos. La prueba reservada se evalúa frente al resultado retrospectivo congelado.
 
 El calendario determinista se calcula en ambas políticas, pero la disponibilidad histórica de las reglas de festivos no está acreditada; consultar `calendar_metadata`. La cobertura de adquisición tampoco certifica elegibilidad temporal.
 
-Definir cortes temporales de entrenamiento, validación y prueba; ajustar transformaciones únicamente con datos disponibles para el entrenamiento. Registrar configuración, versiones de datos y dependencias, métricas y decisiones de imputación. No utilizar validación aleatoria que mezcle información futura con el entrenamiento.
+Las particiones y el motor definen cortes temporales de entrenamiento, validación y prueba. Las transformaciones aprendidas deben ajustarse únicamente con datos de entrenamiento dentro de cada modelo. Queda pendiente el registro persistente de configuración, versiones de datos y dependencias, métricas y decisiones de imputación. No utilizar validación aleatoria que mezcle información futura con el entrenamiento.
 
 La evaluación principal propuesta es el error absoluto medio en EUR/MWh, acompañado por RMSE, sesgo y comparación con baselines. Evitar MAPE como métrica principal por precios cero o negativos. GiscePool servirá como comparación prospectiva con participantes humanos si se dispone de sus apuestas y reglas.

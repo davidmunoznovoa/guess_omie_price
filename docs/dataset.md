@@ -100,10 +100,11 @@ de variables sigue prohibiendo el precio OMIE de D o posterior.
 La etiqueta no se somete al corte de predicción de D−1, pues precisamente
 es lo que se quiere estimar. Una jornada completa **no garantiza** que
 esa versión de etiqueta fuese conocida para entrenar en un instante
-histórico concreto. El backtesting deberá revalidar o seleccionar las
-versiones de las etiquetas de entrenamiento según el corte de cada
-experimento, sin utilizar revisiones futuras. Las etiquetas retrospectivas
-pueden utilizarse para evaluar frente al resultado congelado en el snapshot.
+histórico concreto. El [motor de backtesting](backtesting.md) selecciona de nuevo las etiquetas
+de entrenamiento al corte de ajuste de cada fold. Para elegir modelos, los
+resultados de validación se limitan al corte de ajuste final. Las etiquetas
+retrospectivas se utilizan para evaluar la prueba reservada frente al resultado
+congelado en el snapshot.
 
 ## Ingeniería de variables: mercado eléctrico (2.5.1)
 

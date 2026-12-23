@@ -23,11 +23,13 @@ CLI ──> adaptador de fuente ──> HttpClient ──> proveedor
 
 Plan de particiones cronológicas ──> splits (sin SQLite)
 
---- Motor de evaluación previsto, aún no implementado ---
-Dataset ──> Backtesting / Evaluation <── Models
-                         │
-                         ▼
-                     GiscePool
+Dataset + plan + SQLite ──> Backtesting engine <── Model factory
+                                  │
+                                  ▼
+                         Resultados por fold (en memoria)
+
+--- Pendiente ---
+Registro de experimentos / métricas / modelos propios / GiscePool
 ```
 
 | Componente | Responsabilidad |
@@ -48,6 +50,8 @@ Dataset ──> Backtesting / Evaluation <── Models
 | `dataset/energy.py` | Fundamentos eléctricos y gasistas |
 | `dataset/seasonality.py` | Calendario ES/PT, ciclos y metadatos de reproducibilidad |
 | `backtesting/splits.py` | Particiones temporales, rangos nominales, cortes de ajuste y prueba reservada |
+| `backtesting/model.py` | Contrato de modelos, catálogo de entradas requeridas y muestras separadas |
+| `backtesting/engine.py` | Ejecución por fold, etiquetas elegibles al ajuste, exclusiones y predicciones |
 
 `HttpClient` reintenta GET para 429, 500, 502, 503 y 504, con backoff configurado de 0,5 s; no respeta automáticamente `Retry-After`. No registra URLs completas en sus advertencias de adquisición; incluye el código HTTP si existe. Los adaptadores OMIE y ESIOS validan cada jornada antes de guardarla. OMIE consulta el catálogo una vez por ejecución y realiza una pausa de un segundo entre peticiones de ficheros; ESIOS realiza pausas entre peticiones. MIBGAS valida los libros requeridos antes de insertar el lote en SQLite. El caché de ficheros no forma parte de esa transacción SQLite.
 
@@ -104,7 +108,7 @@ Una recaptura OMIE/ESIOS sin publicación acreditada crea otra versión aunque e
 
 El [dataset diario](dataset.md) selecciona cada entrada al corte de la fila y conserva la evidencia. La etiqueta retrospectiva selecciona la revisión OMIE ES mayor conocida hasta el snapshot; no es una entrada. Las ventanas históricas se calculan sobre candidatos elegibles, no sobre las etiquetas retrospectivas. El catálogo incluye dependencias, unidades y obligatoriedad; los grupos opcionales amplían de 21 a 105 entradas. Las ausencias permanecen como `null`. El calendario se genera localmente y conserva sus metadatos aparte de las observaciones.
 
-El snapshot limita las capturas, pero no es una transacción global de lectura. El futuro motor deberá seleccionar las etiquetas de entrenamiento disponibles al corte de cada partición y registrar experimentos, modelos y resultados.
+El snapshot limita las capturas, pero no es una transacción global de lectura. El motor selecciona nuevamente las etiquetas de entrenamiento disponibles al corte de cada partición. La fábrica crea un modelo por fold; recibe muestras de entrenamiento con etiqueta y muestras de predicción sin etiqueta ni acceso a SQLite mediante la interfaz. La validación utiliza etiquetas elegibles al ajuste final y la prueba las retrospectivas del snapshot. El resultado en memoria no sustituye un registro persistente de experimentos, modelos y métricas.
 
 ## Alcance
 

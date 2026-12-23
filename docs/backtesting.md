@@ -44,8 +44,8 @@ guess-omie-price splits --from 2023-01-18 --to 2026-12-21 \
 
 Todas las longitudes son días naturales, incluidos fines de semana, festivos,
 29 de febrero y cambios de hora; no son recuentos de muestras utilizables.
-No se acortan ni desplazan las ventanas al detectar huecos. El motor deberá
-informar los recuentos efectivos y los motivos de exclusión.
+No se acortan ni desplazan las ventanas al detectar huecos. El motor informa
+los recuentos efectivos y los motivos de exclusión.
 
 ### Corte de ajuste frente a corte de predicción
 
@@ -64,7 +64,7 @@ sus métricas.
 
 El corte de ajuste es una restricción de disponibilidad, no una prueba de
 que los datos ya estén presentes o de que el entrenamiento pueda ejecutarse
-en tiempo real. Antes de ajustar cada modelo, la etapa 2.6.2 deberá:
+en tiempo real. Antes de ajustar cada modelo, el motor aplica este protocolo:
 
 1. Construir o reutilizar entradas de entrenamiento seleccionadas al corte
    de predicción de cada fila, con un snapshot y política temporal comunes.
@@ -109,4 +109,103 @@ La salida JSON incluye rangos `train`, `evaluation` y `gap` (`null` si no
 se aplica), identificador, rol y `fit_cutoff` por fold, estrategia, parámetros,
 recuentos nominales y versión del formato. Se rechazan configuraciones sin
 entrenamiento, validación o prueba, longitudes no válidas y cortes fuera del
-rango operativo. No se generan modelos, predicciones ni métricas todavía.
+rango operativo. El comando `splits` no genera modelos, predicciones ni métricas.
+
+## 2.6.2 — Motor independiente de los modelos
+
+La API Python `backtesting.engine.run_backtest` ejecuta un `SplitPlan` con
+un `DailyDataset` construido desde la misma SQLite, una especificación de
+entradas y una fábrica de modelos. El formato del resultado en memoria se
+identifica mediante `engine_version = '1'`. No se añade un comando de
+backtesting hasta disponer de modelos registrados; `splits` sigue siendo
+la herramienta de planificación sin SQLite.
+
+### Contrato del modelo
+
+`backtesting.model.ModelSpec` declara el nombre, `features` (tupla ordenada
+no vacía de columnas del catálogo), `allow_missing` (subconjunto explícito
+que acepta `None`, vacío por defecto) y `min_train_samples` (entero positivo,
+1 por defecto). No se exige que todas las entradas base del dataset estén
+presentes: cada algoritmo declara sus requisitos. Las columnas ajenas al
+modelo no se le entregan. No hay imputación, escalado ni selección automática.
+
+La fábrica, sin argumentos, debe devolver una instancia nueva con:
+
+- `fit(samples: tuple[TrainingSample, ...]) -> None`: recibe entradas
+  inmutables (`InputSample`, fecha y mapping de valores) más su etiqueta
+  de entrenamiento. Ajusta aquí el modelo y todo preprocesamiento aprendido.
+- `predict(sample: InputSample) -> float`: recibe exclusivamente las entradas
+  de una fecha, nunca su etiqueta ni SQLite. Devuelve un precio finito
+  en EUR/MWh; no reajusta los parámetros durante el fold.
+
+Se comprueba que no se reutilice una instancia entre folds de una ejecución.
+La interfaz no es una sandbox: el código del modelo debe respetar el contrato
+(no consultar datos externos, compartir estado aprendido ni reajustarse durante
+`predict`). La API presupone un dataset generado por el constructor oficial,
+no un dataset externo arbitrario. Se verifican alineación, cortes, catálogo,
+calidad de valores usados y evidencia temporal de las entradas seleccionadas.
+
+Ejemplo de uso desde Python, una vez se disponga de una fábrica de modelos
+(`my_factory` es el punto de extensión, no un modelo incluido en esta fase):
+
+```python
+from guess_omie_price.backtesting.engine import run_backtest
+from guess_omie_price.backtesting.model import ModelSpec
+from guess_omie_price.backtesting.splits import build_split_plan
+from guess_omie_price.dataset.daily import build_daily_dataset
+
+# store: SQLiteStore inicializado; start, end, test_start: fechas de entrega.
+# snapshot: datetime con zona horaria, fijado para el experimento.
+plan = build_split_plan(start, end, test_start=test_start)
+data = build_daily_dataset(store, start, end, snapshot_at=snapshot,
+                           policy='reconstructed', include_market=True)
+spec = ModelSpec('example', ('omie_es_lag1', 'omie_es_lag7'),
+                 min_train_samples=30)
+result = run_backtest(store, data, plan, spec, my_factory)
+# Cuando el modelo y su configuración estén decididos:
+# final = run_backtest(store, data, plan, spec, my_factory, phase='test')
+```
+
+### Tres selecciones distintas de etiquetas
+
+| Finalidad | Selección |
+| --- | --- |
+| Ajuste de cada fold | Nueva consulta de versiones OMIE ES, elegibles a su `fit_cutoff` |
+| Resultado de validación | Versiones elegibles al `fit_cutoff` del fold de prueba reservado |
+| Resultado de prueba | Etiqueta retrospectiva del dataset, congelada en el snapshot |
+
+Se utiliza la misma política temporal (`strict` o `reconstructed`) y snapshot
+para las etiquetas elegibles y las entradas. El selector existente prioriza
+evidencia estricta, revisión numérica y disponibilidad según sus reglas;
+una etiqueta completa requiere todos los periodos OMIE de la jornada. Los
+candidatos brutos se cachean durante la ejecución, pero la selección se
+repite en cada corte. La validación puede utilizar una versión distinta de
+la conocida cuando se hizo la predicción: es la que habría podido utilizarse
+al elegir el modelo antes de la prueba, no una revisión posterior. En prueba,
+la etiqueta retrospectiva sirve exclusivamente para evaluar, no para ajustar.
+
+El parámetro `phase` vale `validation` por defecto. `phase='test'` ejecuta
+solo el fold reservado; no es necesario ni conveniente ejecutar la prueba
+al explorar características o hiperparámetros. Esta separación es un
+protocolo experimental, no un control de acceso a los datos del usuario.
+
+### Resultados y exclusiones
+
+Cada fold registra su rango y corte, estado, fechas de entrenamiento usadas
+y excluidas, fechas predichas y excluidas, predicción, resultado disponible
+(si existe), evidencia resumida de la etiqueta (base temporal, revisiones,
+periodos, reconstrucción y último instante efectivo si corresponde) e
+indicador de reconstrucción de las entradas utilizadas. No se descarta una
+predicción por ausencia de su resultado: se informa como no evaluable. Las
+etiquetas incompletas no entran al entrenamiento; la ausencia de entradas
+requeridas excluye la muestra. Si no se alcanza `min_train_samples`, no se
+instancia ni ajusta el modelo y el fold registra el motivo. Los errores del
+modelo y las predicciones no numéricas o no finitas interrumpen la ejecución.
+
+El resultado incluye especificación y catálogo de entradas, plan, política,
+snapshot, metadatos de calendario y versiones de formatos. Es serializable
+a JSON, pero aún no es un registro persistente de experimentos ni incluye
+métricas o evidencia completa de todas las versiones utilizadas. Se debe
+utilizar la misma base sin importaciones concurrentes durante construcción y
+evaluación. El registro reproducible (2.6.3) y las métricas (2.7) completarán
+esta infraestructura; los primeros modelos propios llegarán en la fase 3.

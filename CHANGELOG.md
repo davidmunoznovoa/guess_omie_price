@@ -4,7 +4,7 @@ Los cambios relevantes se documentan siguiendo las categorías de [Keep a Change
 
 ## [Unreleased] — objetivo 2.0.0.dev2
 
-Segunda fase en desarrollo. Dataset histórico, ingeniería de variables y planificación cronológica implementados; motor de backtesting, métricas y validación global pendientes. El paquete conserva la versión `2.0.0.dev1` hasta el cierre de la fase.
+Segunda fase en desarrollo. Dataset histórico, ingeniería de variables, planificación cronológica y motor de backtesting implementados; registro de experimentos, métricas y validación global pendientes. El paquete conserva la versión `2.0.0.dev1` hasta el cierre de la fase.
 
 ### Added
 
@@ -16,13 +16,14 @@ Segunda fase en desarrollo. Dataset histórico, ingeniería de variables y plani
 - Ingeniería opcional de 84 variables: 32 de mercado eléctrico, 20 de previsiones eléctricas, 13 de gas y 19 de calendario y estacionalidad; 105 entradas con todos los grupos activos.
 - Metadatos de dependencias, unidades, calendario y reglas horarias para reproducibilidad del dataset (formato 5).
 - Comando `splits` y API de planificación cronológica: ventanas expansivas o deslizantes, gap opcional, prueba final reservada y corte de ajuste por fold.
-- Documentación de cobertura, selección temporal y construcción del dataset; ampliación de la suite unitaria a 119 ejemplos validados localmente en Python 3.13.
+- Motor `run_backtest` y contrato `ForecastModel`: ajuste aislado por fold, entradas inmutables y declaradas, selección de etiquetas al corte de ajuste, prueba explícita y registro de exclusiones y predicciones.
+- Documentación de cobertura, selección temporal, dataset y backtesting; 131 ejemplos validados localmente en Python 3.13 antes de añadir las pruebas del motor.
 
 ### Changed
 
 - Migración aditiva de SQLite al esquema 3; las capturas antiguas mantienen los metadatos de revisión desconocidos.
 - OMIE consulta una vez el catálogo por ejecución y descarga las revisiones pendientes, con escritura atómica por jornada. `as_of` prioriza la revisión numérica mayor entre las versiones disponibles.
-- Las etiquetas OMIE se seleccionan por revisión conocida en el snapshot, de forma independiente de las entradas; la elegibilidad de etiquetas de entrenamiento por corte queda pendiente del backtesting.
+- Las etiquetas OMIE se seleccionan por revisión conocida en el snapshot, de forma independiente de las entradas; el motor selecciona etiquetas de entrenamiento al corte de ajuste de cada fold y resultados de validación al corte de ajuste final. La prueba utiliza las etiquetas retrospectivas congeladas.
 
 ### Fixed
 
