@@ -24,6 +24,9 @@ class Observation:
     retrieved_at: datetime
     published_at: datetime | None = None
     source_updated_at: datetime | None = None
+    source_revision: int | None = None
+    source_filename: str | None = None
+    source_catalog_modified_at: str | None = None
 
     def __post_init__(self):
         for field in ("source", "indicator", "zone", "unit"):
@@ -37,6 +40,10 @@ class Observation:
             raise ValueError("Delivery interval must be positive")
         if self.published_at is not None and self.published_at > self.retrieved_at:
             raise ValueError("Publication cannot follow retrieval")
+        if self.source_revision is not None and (type(self.source_revision) is not int or self.source_revision < 1):
+            raise ValueError("Source revision must be a positive integer")
+        if self.source_revision is not None and not self.source_filename:
+            raise ValueError("Source revision requires a filename")
         if not isfinite(self.value):
             raise ValueError("Observation value must be finite")
 

@@ -1,10 +1,12 @@
 # Catálogo de fuentes de datos
 
-Las fechas de `fetch --from/--to` son fechas locales de entrega inclusivas. Las observaciones conservan la resolución y unidad de origen. Se almacenan 21 combinaciones fuente/indicador/zona/unidad: dos OMIE, cuatro ESIOS y quince MIBGAS. El calendario añade diez variables calculadas, no persistidas.
+Las fechas de `fetch --from/--to` son fechas locales de entrega inclusivas. Las observaciones conservan la resolución y unidad de origen. Se almacenan 21 combinaciones fuente/indicador/zona/unidad: dos OMIE, cuatro ESIOS y quince MIBGAS. El comando `calendar` genera diez variables por país, no persistidas; el dataset combina ambos calendarios en 19 variables opcionales (incluidas las cíclicas). Véase [dataset diario](dataset.md).
 
 ## OMIE
 
-Fuente: [repositorio público de ficheros OMIE](https://www.omie.es/es/file-access-list). Se utiliza `marginalpdbc_aaaammdd.1`, con columnas año, mes, día, periodo, precio PT y precio ES. Solo se solicita la versión `.1`; no se presupone que sea la última. Se valida cabecera, terminador, fecha, secuencia, número de periodos y precios finitos (incluidos negativos).
+Fuente: [repositorio público de ficheros OMIE](https://www.omie.es/es/file-access-list). Se utilizan ficheros `marginalpdbc_aaaammdd.n`, con columnas año, mes, día, periodo, precio PT y precio ES. Se consulta una sola vez por ejecución el catálogo público de MARGINALPDBC y se indexan todas las revisiones por fecha, en orden numérico. No se presupone que `.1` exista ni que sea la última. Se descargan todas las revisiones anunciadas que no tengan una captura completa con el mismo nombre y metadato de modificación; `--refresh` fuerza una nueva captura. Una fecha ausente, una descarga fallida o un fichero inválido interrumpen la adquisición, sin omitir la jornada. Se valida cabecera, terminador, fecha, secuencia, número de periodos y precios finitos (incluidos negativos).
+
+Cada observación OMIE registra `source_revision`, `source_filename` y `source_catalog_modified_at` (columna «Modificado», normalizada a ISO sin zona horaria asignada). No se utiliza esta columna como publicación acreditada ni se cambia `retrieved_at`. La migración SQLite 2→3 añade tres columnas anulables; las capturas antiguas conservan los metadatos desconocidos como `NULL`. Para reconciliar el histórico basta repetir `fetch omie` sobre el rango: se descargan una vez las revisiones que todavía no estén identificadas. No se atribuye una revisión retrospectivamente a una captura antigua aunque coincidan sus precios. Se conservan las capturas anteriores aunque el proveedor retire un fichero del catálogo. No se archivan los bytes originales; un cambio de contenido sin cambio de nombre ni fecha de modificación requiere `--refresh` para detectarse.
 
 | Indicador | Zona | Unidad | Resolución |
 | --- | --- | --- | --- |
@@ -17,7 +19,7 @@ Fuente: [repositorio público de ficheros OMIE](https://www.omie.es/es/file-acce
 | Cambio a verano | 23 | 92 |
 | Cambio a invierno | 25 | 100 |
 
-Los intervalos se construyen entre medianoches locales convertidas a UTC. La media diaria es aritmética para periodos de igual duración y solo se calcula para un día completo; la CLI redondea a dos decimales. No se guarda una media redundante. La descarga guarda ambas zonas atómicamente por día; se omiten días completos salvo `--refresh`. Una interrupción conserva jornadas anteriores.
+Los intervalos se construyen entre medianoches locales convertidas a UTC. La media diaria es aritmética para periodos de igual duración y solo se calcula para un día completo; la CLI redondea a dos decimales. No se guarda una media redundante. La descarga guarda ambas zonas y todas las nuevas revisiones atómicamente por día; se omiten días con todas las revisiones anunciadas ya capturadas salvo `--refresh`. Una interrupción conserva jornadas anteriores.
 
 ## ESIOS
 
@@ -34,7 +36,7 @@ Se exige cobertura completa de 23/24/25 horas en UTC, timestamps consistentes y 
 
 ### Evidencia empírica inicial
 
-Las 24 fixtures cubren seis jornadas: 2023-01-15, 2025-03-29, 2025-03-30, 2025-10-01, 2025-10-26 y 2026-03-29. Cada indicador suma 143 periodos. Se observó resolución horaria incluso tras octubre de 2025 y actualizaciones históricas en D−1 alrededor de las 10:50–10:51. En esos 143 periodos se comprobó `10358 = 1777 + 1779` con diferencia máxima cero redondeada a seis decimales. No se presupone que la identidad sea universal ni se bloquea la adquisición por discrepancias. La cobertura continua desde 2023 no está acreditada por esta muestra.
+Las 24 fixtures cubren seis jornadas: 2023-01-15, 2025-03-29, 2025-03-30, 2025-10-01, 2025-10-26 y 2026-03-29. Cada indicador suma 143 periodos. Se observó resolución horaria incluso tras octubre de 2025 y actualizaciones históricas en D−1 alrededor de las 10:50–10:51. En esos 143 periodos se comprobó `10358 = 1777 + 1779` con diferencia máxima cero redondeada a seis decimales. No se presupone que la identidad sea universal ni se bloquea la adquisición por discrepancias. La cobertura continua desde 2023 no está acreditada por esta muestra. Una auditoría posterior de 174 jornadas por indicador observó 173 actualizaciones en D−1 a las 10:50–10:51 y una actualización posterior al corte (entrega 24/02/2023); véase [disponibilidad temporal](temporal-availability.md).
 
 ## MIBGAS
 
@@ -75,7 +77,7 @@ El intervalo de gas comienza a las 06:00 locales y termina a las 06:00 del día 
 | 2025-10-25 | 24 | 25 |
 | 2025-10-26 | 25 | 24 |
 
-La caché `data/mibgas/` almacena un Excel vigente por año y un `.capture.json` con SHA-256 y fecha de primera captura/importación local registrada de ese contenido. Se reutilizan históricos; el año en curso se actualiza por defecto. `--local-only` exige libros locales, `--refresh` fuerza descarga (son incompatibles). Se valida el contenido antes de sustituir un Excel descargado. Para entregas del 1 al 3 de enero se consulta también el año anterior por las negociaciones previas. Se soportan entregas desde 2023; el formato de negociación de 2022 aún no está validado. Se han comprobado importaciones parciales reales de 2025/2026 y sus formatos; la cobertura de todos los años sigue pendiente.
+La caché `data/mibgas/` almacena un Excel vigente por año y un `.capture.json` con SHA-256 y fecha de primera captura/importación local registrada de ese contenido. Se reutilizan históricos; el año en curso se actualiza por defecto. `--local-only` exige libros locales, `--refresh` fuerza descarga (son incompatibles). Se valida el contenido antes de sustituir un Excel descargado. Para entregas del 1 al 3 de enero se consulta también el año anterior por las negociaciones previas. Se soportan entregas desde 2023; el formato de negociación de 2022 aún no está validado. Se han importado los cuatro Excel de 2023–2026 para entregas del 04/01/2023 al 21/12/2026: 20.727 observaciones, 95,43 % del máximo teórico, con nueve series completas. Véase [auditoría de cobertura](coverage.md) para el alcance y las limitaciones.
 
 ## Calendario
 
@@ -94,4 +96,4 @@ Generación local mediante `holidays`, festivos nacionales de España o Portugal
 | `is_bridge_day` | Laborable entre dos días no laborables (0/1) |
 | `day_duration_hours` | Duración real de la jornada eléctrica (23/24/25) |
 
-Registrar versiones de `holidays` y de las reglas de zona horaria al construir datasets reproducibles. Para las fechas futuras o históricas, no se presupone que el calendario actual reproduzca exactamente lo que se conocía en cada fecha pasada.
+El dataset con `--calendar-features` registra versiones de `holidays` y `tzdata` (si existe), así como la huella SHA-256 de las reglas Europe/Madrid localizadas. Para las fechas futuras o históricas, no se presupone que el calendario actual reproduzca exactamente lo que se conocía en cada fecha pasada.

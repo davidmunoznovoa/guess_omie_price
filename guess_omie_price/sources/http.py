@@ -11,6 +11,10 @@ logger = logging.getLogger(__name__)
 class SourceError(RuntimeError):
     """Acquisition failed; callers must not treat this as an empty series."""
 
+    def __init__(self, message, *, status_code=None):
+        super().__init__(message)
+        self.status_code = status_code
+
 
 class HttpClient:
     def __init__(self, timeout=(5, 30), retries=2):
@@ -35,8 +39,14 @@ class HttpClient:
             return response
         except requests.RequestException as exc:
             # Do not log full URLs or chained exceptions containing tokens.
-            logger.warning("HTTP acquisition failed (%s)", type(exc).__name__)
-            raise SourceError(f"HTTP acquisition failed ({type(exc).__name__})") from None
+            # An error Response is falsey; test for None, not truthiness.
+            status = exc.response.status_code if exc.response is not None else None
+            detail = type(exc).__name__
+            if status is not None:
+                detail += f", HTTP {status}"
+            message = f"HTTP acquisition failed ({detail})"
+            logger.warning("%s", message)
+            raise SourceError(message, status_code=status) from None
 
     def close(self):
         self.session.close()

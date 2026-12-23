@@ -39,9 +39,9 @@ class SQLiteStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
-            if version not in (0, 1, 2):
+            if version not in (0, 1, 2, 3):
                 raise RuntimeError(f"Unsupported schema version: {version}")
-            if version < 2:
+            if version < 3:
                 db.execute("BEGIN IMMEDIATE")
                 version = db.execute("PRAGMA user_version").fetchone()[0]
                 if version == 0:
@@ -51,7 +51,12 @@ class SQLiteStore:
                     version = 1
                 if version == 1:
                     db.execute("ALTER TABLE observations ADD COLUMN source_updated_at TEXT")
-                    db.execute("PRAGMA user_version=2")
+                    version = 2
+                if version == 2:
+                    db.execute("ALTER TABLE observations ADD COLUMN source_revision INTEGER")
+                    db.execute("ALTER TABLE observations ADD COLUMN source_filename TEXT")
+                    db.execute("ALTER TABLE observations ADD COLUMN source_catalog_modified_at TEXT")
+                    db.execute("PRAGMA user_version=3")
 
     def save(self, observations: Iterable[Observation]) -> int:
         """Atomic batch; exact replays are idempotent, conflicting versions fail."""
@@ -64,20 +69,23 @@ class SQLiteStore:
                 available = stamp(obs.available_at)
                 published = stamp(obs.published_at)
                 existing = db.execute("""
-                    SELECT value, published_at, source_updated_at FROM observations WHERE
+                    SELECT value, published_at, source_updated_at, source_revision, source_filename,
+                           source_catalog_modified_at FROM observations WHERE
                     (source, indicator, zone, unit, delivery_start, delivery_end, available_at)
                     = (?, ?, ?, ?, ?, ?, ?)
                 """, (*key, available)).fetchone()
                 if existing is not None:
-                    if (existing["value"], existing["published_at"], existing["source_updated_at"]) != (obs.value, published, stamp(obs.source_updated_at)):
+                    if tuple(existing) != (obs.value, published, stamp(obs.source_updated_at),
+                                           obs.source_revision, obs.source_filename, obs.source_catalog_modified_at):
                         raise ValueError("Conflicting observation version")
                     # Keep earliest retrieval for the same published version.
                     db.execute("""UPDATE observations SET retrieved_at=min(retrieved_at, ?)
                         WHERE (source, indicator, zone, unit, delivery_start, delivery_end, available_at)
                         = (?, ?, ?, ?, ?, ?, ?)""", (stamp(obs.retrieved_at), *key, available))
                     continue
-                db.execute("INSERT INTO observations (source, indicator, zone, unit, delivery_start, delivery_end, value, retrieved_at, published_at, available_at, source_updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                           (*key, obs.value, stamp(obs.retrieved_at), published, available, stamp(obs.source_updated_at)))
+                db.execute("INSERT INTO observations (source, indicator, zone, unit, delivery_start, delivery_end, value, retrieved_at, published_at, available_at, source_updated_at, source_revision, source_filename, source_catalog_modified_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                           (*key, obs.value, stamp(obs.retrieved_at), published, available, stamp(obs.source_updated_at), obs.source_revision,
+                            obs.source_filename, obs.source_catalog_modified_at))
                 count += 1
         return count
 
@@ -99,18 +107,45 @@ class SQLiteStore:
                 SELECT * FROM (
                     SELECT *, ROW_NUMBER() OVER (
                         PARTITION BY unit, delivery_start, delivery_end
-                        ORDER BY available_at DESC
+                        ORDER BY COALESCE(source_revision, 0) DESC, available_at DESC
                     ) AS rank FROM observations
                     WHERE {where}
                 ) WHERE rank=1 ORDER BY delivery_start, delivery_end, unit
             """, params).fetchall()
-        return [Observation(source=r["source"], indicator=r["indicator"], zone=r["zone"],
-                            unit=r["unit"], delivery_start=datetime.fromisoformat(r["delivery_start"]),
-                            delivery_end=datetime.fromisoformat(r["delivery_end"]), value=r["value"],
-                            retrieved_at=datetime.fromisoformat(r["retrieved_at"]),
-                            published_at=datetime.fromisoformat(r["published_at"]) if r["published_at"] else None,
-                            source_updated_at=datetime.fromisoformat(r["source_updated_at"]) if r["source_updated_at"] else None)
-                for r in rows]
+        return [self._observation(row) for row in rows]
+
+    def versions(self, source, indicator, zone, unit, *,
+                 delivery_from: datetime, delivery_to: datetime,
+                 snapshot_at: datetime) -> list[Observation]:
+        """All versions fully inside a delivery window and captured by snapshot.
+
+        No availability cutoff or ranking is applied: callers can assess
+        reconstructed availability without losing earlier eligible versions.
+        """
+        start, end = stamp(delivery_from), stamp(delivery_to)
+        snapshot = stamp(snapshot_at)
+        if start >= end:
+            raise ValueError("Delivery window must be positive")
+        with self.connect() as db:
+            rows = db.execute("""
+                SELECT * FROM observations
+                WHERE source=? AND indicator=? AND zone=? AND unit=?
+                  AND delivery_start>=? AND delivery_end<=?
+                  AND retrieved_at<=?
+                ORDER BY delivery_start, delivery_end, available_at
+            """, (source, indicator, zone, unit, start, end, snapshot)).fetchall()
+        return [self._observation(row) for row in rows]
+
+    @staticmethod
+    def _observation(r):
+        return Observation(source=r["source"], indicator=r["indicator"], zone=r["zone"],
+                           unit=r["unit"], delivery_start=datetime.fromisoformat(r["delivery_start"]),
+                           delivery_end=datetime.fromisoformat(r["delivery_end"]), value=r["value"],
+                           retrieved_at=datetime.fromisoformat(r["retrieved_at"]),
+                           published_at=datetime.fromisoformat(r["published_at"]) if r["published_at"] else None,
+                           source_updated_at=datetime.fromisoformat(r["source_updated_at"]) if r["source_updated_at"] else None,
+                           source_revision=r["source_revision"], source_filename=r["source_filename"],
+                           source_catalog_modified_at=r["source_catalog_modified_at"])
 
     def status(self):
         with self.connect() as db:

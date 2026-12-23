@@ -92,6 +92,21 @@ with description('Data foundation'):
                 else:
                     raise AssertionError('Expected SourceError')
 
+    with it('preserves the HTTP status without disclosing sensitive URLs'):
+        with HttpClient() as client:
+            response = requests.Response()
+            response.status_code = 404
+            response.url = 'https://example.invalid/?access_token=secret'
+            with patch.object(client.session, 'get', return_value=response):
+                try:
+                    client.get(response.url)
+                except SourceError as exc:
+                    assert exc.status_code == 404
+                    assert 'HTTP 404' in str(exc)
+                    assert 'secret' not in str(exc) and 'example.invalid' not in str(exc)
+                else:
+                    raise AssertionError('Expected HTTP status error')
+
     with it('preserves both occurrences of a repeated local time'):
         madrid = ZoneInfo('Europe/Madrid')
         start = datetime(2026, 10, 25, 2, tzinfo=madrid)
