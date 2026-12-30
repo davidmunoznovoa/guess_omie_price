@@ -131,6 +131,59 @@ No se aplica ninguna estrategia alternativa ni imputación.
 
 Este modelo constituye la referencia principal de rendimiento.
 
+#### Resultados de referencia
+
+El 30 de diciembre de 2026 se ejecutó el primer experimento
+predictivo del protocolo experimental v1 mediante el modelo
+de persistencia diaria, versión 1.
+
+| Indicador | Reconstruido | Estricto |
+| --- | ---: | ---: |
+| Folds de validación | 26 | 26 |
+| Jornadas nominales | 714 | 714 |
+| Jornadas predichas | 677 | 0 |
+| Jornadas evaluadas | 677 | 0 |
+| Jornadas excluidas | 37 | 714 |
+| Predicciones no evaluables | 0 | 0 |
+| Cobertura de evaluación | 94,82 % | 0 % |
+| MAE (EUR/MWh) | 15,3679 | — |
+| RMSE (EUR/MWh) | 20,9679 | — |
+| Sesgo (EUR/MWh) | -0,1870 | — |
+| Mediana del error absoluto | 10,8425 | — |
+| Percentil 90 del error absoluto | 37,5319 | — |
+| Percentil 95 del error absoluto | 44,3347 | — |
+| Error absoluto máximo | 80,9187 | — |
+
+Las 37 jornadas excluidas bajo la política reconstruida
+carecen de la variable predictiva requerida en su corte
+temporal correspondiente.
+
+Bajo la política estricta, todos los folds presentan un
+número insuficiente de muestras de entrenamiento elegibles.
+El motor no realiza predicciones y devuelve métricas de
+error no definidas.
+
+Los identificadores de los experimentos de referencia son:
+
+- Reconstruido:
+  `7d958430bec51a8c63687bc36251695ae4156bf90b37cca02e2da7c5aaefe43d`
+- Estricto:
+  `eb350c22311784252ce3bc4740e9b2b22da8a56d2a396a51e420d2d2fd792e25`
+
+La repetición del experimento reconstruido sobre el mismo
+corpus, snapshot, código y entorno produjo un informe
+idéntico y conservó el identificador experimental original.
+
+Se verificó también la consulta de ambos experimentos
+mediante la CLI y la ausencia de registros duplicados.
+
+El MAE de 15,3679 EUR/MWh constituye la primera referencia
+predictiva de guess_omie_price v2. Los siguientes modelos
+se compararán con esta referencia sobre jornadas evaluables
+comunes, considerando también las diferencias de cobertura.
+
+No se ha ejecutado ni evaluado la prueba reservada de 2026.
+
 ## Ejecución de experimentos
 
 Los experimentos del protocolo se ejecutan mediante:

@@ -38,8 +38,8 @@ Versión de cierre de la fase: `2.0.0.dev2`, sin release pública. La fase 3 int
 | Etapa | Descripción | Estado |
 | --- | --- | --- |
 | 3.1.1 | Definición y documentación del protocolo experimental | Completada |
-| 3.1.2 | Herramienta de ejecución de experimentos | En validación |
-| 3.2 | Baseline de persistencia diaria (D-1) | Implementado y validado mediante tests |
+| 3.1.2 | Herramienta de ejecución de experimentos | Completada y validada bajo ambas políticas, con reproducibilidad verificada |
+| 3.2 | Baseline de persistencia diaria (D-1) | Completada: MAE de 15,3679 EUR/MWh y cobertura del 94,82 % |
 | 3.3 | Baseline de referencia semanal (D-7) | Pendiente |
 | 3.4 | Baselines estadísticos | Pendiente |
 | 3.5 | Modelo de días similares | Pendiente |
@@ -81,6 +81,7 @@ Estos son objetivos, no resultados conseguidos. No se presupone que un modelo m�
 | Media | Revisar ritmo de descarga, `Retry-After` y adquisición de históricos masivos |
 | Baja | Festivos autonómicos ponderados y meteorología histórica de previsión (no observaciones futuras), según la iniciativa abierta en el repositorio; variables fundamentales adicionales |
 | Baja | Retirar getters heredados y dependencias que queden sin uso |
+| Media | Evaluar DuckDB como motor de procesamiento analítico sobre el corpus SQLite congelado, verificando rendimiento y equivalencia temporal y semántica |
 
 Para una aproximación físico-económica futura, investigar derechos de CO₂, eficiencias y costes de generación, hidráulica, disponibilidad nuclear e interconexiones. La demanda residual actual solo descuenta eólica y fotovoltaica.
 
