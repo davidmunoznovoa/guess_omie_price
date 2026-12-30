@@ -15,6 +15,7 @@ from guess_omie_price.dataset.daily import build_daily_dataset
 from guess_omie_price.sources import omie
 from guess_omie_price.sources.base import Observation
 from guess_omie_price.storage.sqlite import SQLiteStore
+from guess_omie_price.models.baselines import PERSISTENCE_SPEC, PersistenceModel
 
 START = date(2025, 3, 26)
 DAY = timedelta(days=1)
@@ -273,3 +274,35 @@ with description('Chronological backtesting engine'):
                 dates = [s['date'] for s in outcome['training']['samples']]
                 assert dates == [fold.train.start.isoformat(), fold.train.end.isoformat()]
                 assert fold.gap.start.isoformat() not in dates
+
+    with it('evaluates the persistence baseline through the real model contract'):
+        with database() as store:
+            result = run(
+                store,
+                spec=PERSISTENCE_SPEC,
+                factory=PersistenceModel,
+            )
+
+            predictions = [
+                p
+                for fold in result['folds']
+                for p in fold['evaluation']['predictions']
+            ]
+
+            assert result['phase'] == 'validation'
+            assert len(predictions) == 4
+
+            assert [
+                p['prediction_eur_mwh']
+                for p in predictions
+            ] == [11., 12., 13., 14.]
+
+            assert [
+                p['actual_eur_mwh']
+                for p in predictions
+            ] == [12., 13., 14., 15.]
+
+            assert all(
+                fold['status'] == 'fitted'
+                for fold in result['folds']
+            )
